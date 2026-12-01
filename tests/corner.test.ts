@@ -103,13 +103,12 @@ test('sync の分割保存（corner）', () => {
   assert.equal(fromSyncItemsFor('corner', {}), null);
 });
 
-test('defaultCorner：Gmail・カレンダー・画像（文字）と Google アプリのグループ', () => {
+test('defaultCorner：Gmail・画像（文字）と Google アプリのグループ（Gmail は重複させない）', () => {
   let n = 0;
-  const d = defaultCorner({ gmail: 'Gmail', calendar: 'カレンダー', images: '画像', apps: 'Google アプリ', apps_items: [['翻訳', 'https://translate.google.com/']] }, () => `id${n++}`);
-  assert.equal(show(d), 'id0 id1 id2 id3[id4]');
-  assert.equal((d[1] as CornerLink).url, 'https://calendar.google.com/');
+  const d = defaultCorner({ gmail: 'Gmail', images: '画像', apps: 'Google アプリ', apps_items: [['翻訳', 'https://translate.google.com/']] }, () => `id${n++}`);
+  assert.equal(show(d), 'id0 id1 id2[id3]');
   assert.equal((d[0] as CornerLink).display, 'text');
-  assert.equal((d[3] as { items: CornerLink[] }).items[0].display, 'both');
+  assert.equal((d[2] as { items: CornerLink[] }).items[0].display, 'both');
 });
 
 console.log(`\n${passed} tests passed`);
