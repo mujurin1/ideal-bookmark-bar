@@ -27,6 +27,46 @@ export interface CtxMenu {
   id: string;
   /** 対象が属するフォルダ（folder のときは id と同じ） */
   folderId: string;
+  /** 右ドラッグで選んだ範囲（folderId の子の位置。from <= to） */
+  range?: { from: number; to: number };
+}
+
+/** 右ドラッグで範囲を選択中の状態（位置は folderId の子の並びでの位置） */
+export interface RangeSelect {
+  folderId: string;
+  start: number;
+  current: number;
+}
+
+/** 右ドラッグで作った選択（メニューを閉じても残る）。ids は並び順の連続した ID */
+export interface Selection {
+  folderId: string;
+  ids: string[];
+}
+
+/** 項目が範囲（右ドラッグ中、または選択中）に入っているか */
+export function inSelectedRange(folderId: string, index: number, id: string): boolean {
+  const r = ui.rangeSel;
+  if (r) return r.folderId === folderId && index >= Math.min(r.start, r.current) && index <= Math.max(r.start, r.current);
+  return ui.selection?.folderId === folderId && ui.selection.ids.includes(id);
+}
+
+export const isSelected = (id: string) => !!ui.selection?.ids.includes(id);
+export const clearSelection = () => {
+  if (ui.selection) setUi('selection', null);
+};
+
+/** 選択全体を対象にした範囲メニューを開く */
+export function openSelectionMenu(x: number, y: number, children: readonly string[]) {
+  const s = ui.selection;
+  if (!s) return;
+  const from = children.indexOf(s.ids[0]);
+  const to = children.indexOf(s.ids[s.ids.length - 1]);
+  if (from < 0 || to < from) return;
+  setUi({
+    ctxMenu: { x, y, kind: 'item', id: s.ids[0], folderId: s.folderId, range: { from, to } },
+    blockEditor: null,
+  });
 }
 
 /** ブロックの設定ポップオーバー（first = ブロックの先頭項目） */
@@ -48,6 +88,8 @@ export interface DragState {
   line: { left: number; top: number; width: number; height: number } | null;
   /** 中に落とす対象のフォルダ */
   intoFolder: string | null;
+  /** ドラッグしている項目（範囲のドラッグなら複数。id は先頭） */
+  ids: string[];
 }
 
 interface UiState {
@@ -55,8 +97,11 @@ interface UiState {
   menus: MenuEntry[];
   ctxMenu: CtxMenu | null;
   blockEditor: BlockEditor | null;
-  decorEditor: { x: number; y: number; id: string } | null;
+  /** その場で名前を変更中のブックマーク / フォルダ ID */
+  renaming: string | null;
   drag: DragState | null;
+  rangeSel: RangeSelect | null;
+  selection: Selection | null;
   settingsOpen: boolean;
   toast: string;
   dragOver: boolean;
@@ -67,7 +112,9 @@ export const [ui, setUi] = createStore<UiState>({
   ctxMenu: null,
   blockEditor: null,
   drag: null,
-  decorEditor: null,
+  rangeSel: null,
+  selection: null,
+  renaming: null,
   settingsOpen: false,
   toast: '',
   dragOver: false,
@@ -104,10 +151,10 @@ export function closeMenusFrom(level: number) {
 export const closeAllMenus = () => closeMenusFrom(0);
 
 export function closePopovers() {
-  setUi({ ctxMenu: null, blockEditor: null, decorEditor: null });
+  setUi({ ctxMenu: null, blockEditor: null });
 }
 
-export const hasPopover = () => !!(ui.ctxMenu || ui.blockEditor || ui.decorEditor);
+export const hasPopover = () => !!(ui.ctxMenu || ui.blockEditor);
 
 // ---- ホバーでフライアウトを開閉するためのタイマー ----
 let hoverTimer: number | undefined;

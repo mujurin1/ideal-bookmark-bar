@@ -170,6 +170,20 @@ test('同じフォルダ：並びは変えずにブロックだけ移る（ancho
   assert.deepEqual(show(p.srcChildren, p.srcBreaks), ['default:abc', 'grid:def']);
 });
 
+test('同じフォルダ：anchor を元の位置（自分の下 / 次の項目の上）に落とす → 何も変わらない', () => {
+  const br: Break[] = [{ anchor: 'c', mode: 'grid' }];
+  const p = planDrop({ x: 'c', src: { children: C, breaks: br }, index: 3, blockAnchor: null });
+  assert.equal(p.reorder, false);
+  assert.deepEqual(show(p.srcChildren, p.srcBreaks), ['default:ab', 'grid:cdef']);
+});
+
+test('同じフォルダ：anchor を自分自身の上（自分のブロックの先頭）に落とす → 何も変わらない', () => {
+  const br: Break[] = [{ anchor: 'c', mode: 'grid' }];
+  const p = planDrop({ x: 'c', src: { children: C, breaks: br }, index: 2, blockAnchor: 'c' });
+  assert.equal(p.reorder, false);
+  assert.deepEqual(show(p.srcChildren, p.srcBreaks), ['default:ab', 'grid:cdef']);
+});
+
 test('同じフォルダ：唯一の項目のブロックから出す → 区切りは削除', () => {
   const br: Break[] = [{ anchor: 'c', mode: 'grid' }, { anchor: 'd', mode: 'iconRow' }];
   const p = planDrop({ x: 'c', src: { children: C, breaks: br }, index: 0 });

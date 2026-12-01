@@ -1,17 +1,22 @@
 // レイアウト情報（区切り・幅・強調）の Solid store と chrome.storage.local への保存
+import { batch } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
+import { applyLocalOrder, refreshBookmarks } from './bookmarks';
 import {
   repairLayout,
   sanitizeDecors,
   sanitizeLayouts,
   type Break,
   type Decor,
+  type DecorColor,
   type FolderLayout,
 } from './repair';
-import { planDrop, setItemMode, sortBreaks, splitAt, type DropPlan } from './ops';
+import { mergeBlock, planDrop, planRangeDrop, setBlockMode, setItemMode, setRangeMode, sortBreaks, splitAt, type DropPlan } from './ops';
+import { setUi } from './ui';
 import type { BlockMode } from './repair';
 
-export type { Break, BlockMode, Decor, FolderLayout } from './repair';
+export type { Break, BlockMode, Decor, DecorColor, FolderLayout } from './repair';
+export { DECOR_COLORS } from './repair';
 
 interface LayoutState {
   layout: Record<string, FolderLayout>;
@@ -106,6 +111,23 @@ export function commitBreaks(folderId: string, breaks: readonly Break[], childre
 }
 
 /** 右クリック「リストにする / アイコンにする / グリッドにする」 */
+/** 右クリック 1 回の「表示」：項目が属するまとまり全体の mode を変える */
+export function setBlockModeIn(folderId: string, children: readonly string[], x: string, mode: BlockMode) {
+  commitBreaks(folderId, setBlockMode(children, breaksOf(folderId), x, mode), children);
+}
+
+/** 範囲メニューの「表示」（normalize = false は「範囲をまとまりにする」） */
+export function setRangeModeIn(
+  folderId: string,
+  children: readonly string[],
+  from: number,
+  to: number,
+  mode: BlockMode,
+  normalize = false,
+) {
+  commitBreaks(folderId, setRangeMode(children, breaksOf(folderId), from, to, mode, normalize), children);
+}
+
 export function setItemModeIn(folderId: string, children: readonly string[], x: string, mode: BlockMode) {
   commitBreaks(folderId, setItemMode(children, breaksOf(folderId), x, mode), children);
 }
@@ -138,6 +160,58 @@ export function updateBlock(
 }
 
 /** ブックマークを移動し、区切りを付け替える（move の完了後にレイアウトと snapshot を同時に更新） */
+/**
+ * 範囲（連続した複数項目）を移動する。最初に batch で並び・区切り・選択を画面へ反映してから、
+ * chrome.bookmarks.move を順に呼ぶ（moveBookmark と同じ方針）。
+ */
+export async function moveRange(args: {
+  ids: readonly string[];
+  srcFolder: string;
+  srcChildren: readonly string[];
+  dstFolder: string;
+  dstChildren: readonly string[];
+  index?: number;
+  blockAnchor?: string | null;
+}) {
+  const same = args.srcFolder === args.dstFolder;
+  const plan = planRangeDrop({
+    ids: args.ids,
+    src: { children: args.srcChildren, breaks: breaksOf(args.srcFolder) },
+    dst: same ? undefined : { children: args.dstChildren, breaks: breaksOf(args.dstFolder) },
+    index: args.index,
+    blockAnchor: args.blockAnchor,
+  });
+  if (!plan.reorder) return;
+  locked.add(args.srcFolder);
+  locked.add(args.dstFolder);
+  batch(() => {
+    applyLocalOrder(args.srcFolder, plan.srcChildren);
+    commitBreaks(args.srcFolder, plan.srcBreaks, plan.srcChildren);
+    if (!same) {
+      for (const id of args.ids) applyLocalOrder(args.dstFolder, plan.dstChildren!, id);
+      commitBreaks(args.dstFolder, plan.dstBreaks!, plan.dstChildren!);
+    }
+    // 選択は移動した項目に対して残す
+    setUi('selection', { folderId: args.dstFolder, ids: (plan.dstChildren ?? plan.srcChildren).filter((id) => args.ids.includes(id)) });
+  });
+  try {
+    for (const m of plan.moves) {
+      const dest: { parentId?: string; index?: number } = same ? {} : { parentId: args.dstFolder };
+      if (m.index !== undefined) dest.index = m.index;
+      await chrome.bookmarks.move(m.id, dest);
+    }
+    const ids = async (f: string) => (await chrome.bookmarks.getChildren(f)).map((n) => n.id);
+    commitBreaks(args.srcFolder, plan.srcBreaks, await ids(args.srcFolder));
+    if (!same) commitBreaks(args.dstFolder, plan.dstBreaks!, await ids(args.dstFolder));
+  } catch (e) {
+    refreshBookmarks();
+    throw e;
+  } finally {
+    locked.delete(args.srcFolder);
+    locked.delete(args.dstFolder);
+  }
+}
+
 export async function moveBookmark(args: {
   id: string;
   srcFolder: string;
@@ -157,6 +231,18 @@ export async function moveBookmark(args: {
   });
   locked.add(args.srcFolder);
   locked.add(args.dstFolder);
+  // 並びと区切りを先に（同じ batch で）画面へ反映する。move の完了イベントを待つと、
+  // 「並びは新しいが区切りは古い」状態が一瞬描画され、項目が隣のまとまりに入って見える
+  if (plan.reorder) {
+    batch(() => {
+      applyLocalOrder(args.srcFolder, plan.srcChildren);
+      commitBreaks(args.srcFolder, plan.srcBreaks, plan.srcChildren);
+      if (!same) {
+        applyLocalOrder(args.dstFolder, plan.dstChildren!, args.id);
+        commitBreaks(args.dstFolder, plan.dstBreaks!, plan.dstChildren!);
+      }
+    });
+  }
   try {
     if (plan.reorder) {
       const dest: { parentId?: string; index?: number } = same ? {} : { parentId: args.dstFolder };
@@ -168,6 +254,9 @@ export async function moveBookmark(args: {
     const srcNow = plan.reorder ? await ids(args.srcFolder) : plan.srcChildren;
     commitBreaks(args.srcFolder, plan.srcBreaks, srcNow);
     if (!same) commitBreaks(args.dstFolder, plan.dstBreaks!, await ids(args.dstFolder));
+  } catch (e) {
+    refreshBookmarks(); // 楽観的に反映した並びを実際の状態へ戻す
+    throw e;
   } finally {
     locked.delete(args.srcFolder);
     locked.delete(args.dstFolder);
@@ -185,11 +274,9 @@ export function updateBreak(folderId: string, anchor: string, patch: Partial<Omi
   scheduleSave('layout');
 }
 
-export function removeBreak(folderId: string, anchor: string) {
-  const l = state.layout[folderId];
-  if (!l) return;
-  setState('layout', folderId, 'breaks', (bs) => bs.filter((b) => b.anchor !== anchor));
-  scheduleSave('layout');
+/** まとまりの結合（上 / 下のまとまりに入れる。入れた先の設定が残る） */
+export function mergeBlockIn(folderId: string, children: readonly string[], first: string, dir: 'up' | 'down') {
+  commitBreaks(folderId, mergeBlock(children, breaksOf(folderId), first, dir), children);
 }
 
 /** パネル幅。persist=false はドラッグ中の一時反映 */
@@ -203,16 +290,13 @@ export function setFolderWidth(folderId: string, width: number | undefined, chil
   if (persist) scheduleSave('layout');
 }
 
-export function setDecor(id: string, patch: Partial<Decor> | null) {
-  const next: Decor = patch === null ? {} : { ...plain(state.decor[id] ?? {}), ...patch };
-  if (!next.color) delete next.color;
-  if (!next.bold) delete next.bold;
-  if (!next.badge) delete next.badge;
-  if (Object.keys(next).length === 0) {
+/** 背景色を設定する（null で解除） */
+export function setDecor(id: string, bg: DecorColor | null) {
+  if (bg === null) {
     // Solid store では undefined を代入するとプロパティが削除される
     setState('decor', id, undefined!);
   } else {
-    setState('decor', id, reconcile(next));
+    setState('decor', id, reconcile({ bg } as Decor));
   }
   scheduleSave('decor');
 }

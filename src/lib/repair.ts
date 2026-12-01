@@ -19,10 +19,12 @@ export interface FolderLayout {
   snapshot: string[];
 }
 
+/** 強調（背景色）。色はキーで持ち、実際の色は CSS の --bg-<key> で決める */
+export const DECOR_COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'gray'] as const;
+export type DecorColor = (typeof DECOR_COLORS)[number];
+
 export interface Decor {
-  color?: string;
-  bold?: boolean;
-  badge?: string;
+  bg?: DecorColor;
 }
 
 export interface BlockSpec {
@@ -143,16 +145,34 @@ export function sanitizeLayouts(v: unknown): Record<string, FolderLayout> {
   return out;
 }
 
+/** 旧形式（color: '#rrggbb'）を色相で一番近い背景色キーに寄せる */
+export function nearestDecorColor(hex: string): DecorColor | undefined {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  if (!m) return undefined;
+  const [r, g, b] = [m[1], m[2], m[3]].map((h) => parseInt(h, 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (d < 0.12) return 'gray';
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  if (h < 15 || h >= 330) return 'red';
+  if (h < 45) return 'orange';
+  if (h < 70) return 'yellow';
+  if (h < 170) return 'green';
+  if (h < 260) return 'blue';
+  return 'purple';
+}
+
 export function sanitizeDecors(v: unknown): Record<string, Decor> {
   const out: Record<string, Decor> = {};
   if (!isObj(v)) return out;
   for (const [id, raw] of Object.entries(v)) {
     if (!isObj(raw)) continue;
-    const d: Decor = {};
-    if (typeof raw.color === 'string' && raw.color) d.color = raw.color;
-    if (raw.bold === true) d.bold = true;
-    if (typeof raw.badge === 'string' && raw.badge) d.badge = raw.badge;
-    if (Object.keys(d).length) out[id] = d;
+    let bg: DecorColor | undefined;
+    if ((DECOR_COLORS as readonly unknown[]).includes(raw.bg)) bg = raw.bg as DecorColor;
+    else if (typeof raw.color === 'string') bg = nearestDecorColor(raw.color); // 旧形式からの移行（太字・バッジは捨てる）
+    if (bg) out[id] = { bg };
   }
   return out;
 }

@@ -25,6 +25,9 @@ export function DragLayer() {
                 <Favicon url={node()?.url ?? ''} size={16} />
               </Show>
               <span>{node()?.title || node()?.url}</span>
+              <Show when={d().ids.length > 1}>
+                <span class="drag-count">{d().ids.length} 件</span>
+              </Show>
             </div>
           </>
         );

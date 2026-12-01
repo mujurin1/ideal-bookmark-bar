@@ -7,7 +7,8 @@ import { MenuStack } from './components/Flyout';
 import { GearIcon } from './components/Icons';
 import { Settings } from './components/Settings';
 import { applyThemeVars, bgState, setBgImageBlob, setBgImageUrl } from './lib/background';
-import { closeAllMenus, closeMenusFrom, closePopovers, hasPopover, setUi, toast, ui } from './lib/ui';
+import { bm } from './lib/bookmarks';
+import { clearSelection, closeAllMenus, closeMenusFrom, closePopovers, hasPopover, setUi, toast, ui } from './lib/ui';
 
 const isEditable = (t: EventTarget | null) =>
   t instanceof Element && !!t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
@@ -24,12 +25,29 @@ async function setBgFrom(fn: () => Promise<void>) {
 export function App() {
   createEffect(() => applyThemeVars({ ...(bgState.theme?.colors ?? {}) }));
 
+  // 選択の自動解除：そのフォルダのパネル / フライアウトが閉じた、ID が消えた、並びが連続でなくなった
+  createEffect(() => {
+    const s = ui.selection;
+    if (!s || ui.drag) return; // ドラッグ中（元のパネルが閉じても）は保持
+    const open = ui.menus.some((m) => m.id === s.folderId);
+    const children = bm.nodes[s.folderId]?.children ?? [];
+    const first = children.indexOf(s.ids[0]);
+    const contiguous = first >= 0 && s.ids.every((id, k) => children[first + k] === id);
+    if (!open || !contiguous) clearSelection();
+  });
+
   onMount(() => {
     // 外側クリックで閉じる
     const onPointerDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
       if (!t?.closest) return;
       if (t.closest('.popover, .ctx-menu, .title-input')) return;
+      // 選択外を押したら選択を解除（選択中の項目なら、ドラッグや範囲メニューのために残す）
+      if (ui.selection) {
+        const id = t.closest<HTMLElement>('.item-wrap')?.dataset.id;
+        if (!id || !ui.selection.ids.includes(id) || ui.selection.folderId !== t.closest<HTMLElement>('.item-wrap')?.dataset.folder)
+          clearSelection();
+      }
       if (hasPopover()) {
         closePopovers();
         if (t.closest('.popup')) return;
@@ -42,7 +60,9 @@ export function App() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (hasPopover()) closePopovers();
+      if (ui.renaming) setUi('renaming', null); // 名前の変更を取り消し（入力欄側で確定しないよう印を付け済み）
+      else if (hasPopover()) closePopovers();
+      else if (ui.selection) clearSelection();
       else if (ui.menus.length) closeMenusFrom(ui.menus.length - 1);
       else if (ui.settingsOpen) setUi('settingsOpen', false);
     };

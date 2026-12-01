@@ -97,7 +97,7 @@ function Popup(props: { entry: MenuEntry; level: number }) {
       // 項目の上は各項目の pointerenter が処理する。タイマーは 1 本なので、親パネルで予約された「このパネルを閉じる」も
       // ここで上書きされて取り消される（以前の onPointerEnter={cancelHover} の役割）
       onPointerOver={(e) => {
-        if (ui.drag || (e.target as Element).closest('.item')) return;
+        if (ui.drag || ui.rangeSel || (e.target as Element).closest('.item')) return;
         scheduleHover(() => closeMenusFrom(props.level + 1), 300);
       }}
       onContextMenu={(e) => {
@@ -106,7 +106,6 @@ function Popup(props: { entry: MenuEntry; level: number }) {
           setUi({
             ctxMenu: { x: e.clientX, y: e.clientY, kind: 'folder', id: id(), folderId: id() },
             blockEditor: null,
-            decorEditor: null,
           });
       }}
     >

@@ -1,10 +1,22 @@
 // ドラッグ＆ドロップ（pointer events）。パネル・フライアウト・» メニュー・ブックマークバーの間で動かせる。
 // 5px 以上動いたらドラッグ、それ未満ならクリック。ドラッグ中の状態は ID だけで持つので、
 // ドラッグ元の要素がパネルごと閉じても続けられる。
-import { BAR_ID, bm, isFolder, OTHER_ID } from './bookmarks';
-import { moveBookmark } from './layout';
+import { BAR_ID, bm, OTHER_ID } from './bookmarks';
+import { moveBookmark, moveRange } from './layout';
 import { insertIndex } from './ops';
-import { cancelHover, closePopovers, openMenu, OVERFLOW_ID, rectOf, setUi, submenuRectOf, toast, ui } from './ui';
+import {
+  cancelHover,
+  clearSelection,
+  closePopovers,
+  isSelected,
+  openMenu,
+  OVERFLOW_ID,
+  rectOf,
+  setUi,
+  submenuRectOf,
+  toast,
+  ui,
+} from './ui';
 
 const THRESHOLD = 5;
 const DWELL_MS = 650;
@@ -19,7 +31,11 @@ type DropTarget =
   | { kind: 'hover'; key: string; open: () => void };
 
 interface Pending {
+  /** つかんだ項目 */
   id: string;
+  /** ドラッグする項目（選択中の項目をつかんだら選択全体） */
+  ids: string[];
+  fromSelection: boolean;
   folderId: string;
   startX: number;
   startY: number;
@@ -36,6 +52,9 @@ function isSelfOrAncestor(a: string, b: string): boolean {
   for (let cur: string | undefined = b; cur; cur = bm.nodes[cur]?.parentId) if (cur === a) return true;
   return false;
 }
+
+/** ドラッグ中のどれかが b 自身か b の祖先か */
+const blockedBy = (ids: readonly string[], b: string) => ids.some((a) => isSelfOrAncestor(a, b));
 
 function lineFor(r: DOMRect, horizontal: boolean, before: boolean): Line {
   return horizontal
@@ -79,7 +98,7 @@ function intoBarFolder(id: string, item: Element): DropTarget {
 }
 
 /** ブックマークバー上の判定（バーの外なら undefined） */
-function barTarget(el: HTMLElement, x: number, dragId: string): DropTarget | null | undefined {
+function barTarget(el: HTMLElement, x: number, dragIds: readonly string[]): DropTarget | null | undefined {
   const bar = el.closest<HTMLElement>('.bar');
   if (!bar) return undefined;
   const chevron = el.closest<HTMLElement>('.bar-chevron');
@@ -103,10 +122,10 @@ function barTarget(el: HTMLElement, x: number, dragId: string): DropTarget | nul
   }
   const id = slot.dataset.barId!;
   const item = slot.querySelector<HTMLElement>('.bar-item')!;
-  if (id === OTHER_ID) return isSelfOrAncestor(dragId, id) ? null : intoBarFolder(id, item); // 位置は固定
-  if (id === dragId) return null;
+  if (id === OTHER_ID) return blockedBy(dragIds, id) ? null : intoBarFolder(id, item); // 位置は固定
+  if (dragIds.includes(id)) return null;
   const r = item.getBoundingClientRect();
-  if (slot.dataset.isFolder && !isSelfOrAncestor(dragId, id)) {
+  if (slot.dataset.isFolder && !blockedBy(dragIds, id)) {
     const t = (x - r.left) / r.width;
     if (t > 0.25 && t < 0.75) return intoBarFolder(id, item);
   }
@@ -120,23 +139,23 @@ function barTarget(el: HTMLElement, x: number, dragId: string): DropTarget | nul
   };
 }
 
-function computeTarget(x: number, y: number, dragId: string): DropTarget | null {
+function computeTarget(x: number, y: number, dragIds: readonly string[]): DropTarget | null {
   const el = document.elementFromPoint(x, y) as HTMLElement | null;
   if (!el) return null;
-  const onBar = barTarget(el, x, dragId);
+  const onBar = barTarget(el, x, dragIds);
   if (onBar !== undefined) return onBar;
 
   const popup = el.closest<HTMLElement>('.popup');
   if (!popup?.dataset.folder) return null;
   const folderId = popup.dataset.folder; // » メニューはバー（"1"）として扱う
   const level = Number(popup.dataset.level);
-  if (isSelfOrAncestor(dragId, folderId)) return null;
+  if (blockedBy(dragIds, folderId)) return null;
 
   const wrap = el.closest<HTMLElement>('.item-wrap');
   if (wrap) {
     const id = wrap.dataset.id!;
-    if (id === dragId) return null;
-    if (wrap.dataset.isFolder && !isSelfOrAncestor(dragId, id)) {
+    if (dragIds.includes(id)) return null;
+    if (wrap.dataset.isFolder && !blockedBy(dragIds, id)) {
       // サブフォルダの中央部分に重ねたら、そのフォルダの中へ
       const r = wrap.getBoundingClientRect();
       const t = wrap.dataset.mode !== 'list' ? (x - r.left) / r.width : (y - r.top) / r.height;
@@ -161,7 +180,7 @@ function computeTarget(x: number, y: number, dragId: string): DropTarget | null 
     return { kind: 'insert', folderId, index: 0, blockAnchor: null, line: lineFor(empty.getBoundingClientRect(), false, true) };
   }
   const best = nearest(wraps, x, y);
-  if (best.dataset.id === dragId) return null;
+  if (dragIds.includes(best.dataset.id!)) return null;
   return insertAt(best, x, y, folderId);
 }
 
@@ -170,8 +189,8 @@ function clearDwell() {
   dwell = null;
 }
 
-function update(x: number, y: number, dragId: string) {
-  target = computeTarget(x, y, dragId);
+function update(x: number, y: number, dragIds: readonly string[]) {
+  target = computeTarget(x, y, dragIds);
   setUi('drag', {
     x,
     y,
@@ -203,10 +222,10 @@ function onMove(e: PointerEvent) {
     closePopovers();
     window.getSelection()?.removeAllRanges();
     document.documentElement.classList.add('dragging');
-    setUi('drag', { id: pending.id, x: e.clientX, y: e.clientY, line: null, intoFolder: null });
+    setUi('drag', { id: pending.ids[0], ids: pending.ids, x: e.clientX, y: e.clientY, line: null, intoFolder: null });
   }
   e.preventDefault();
-  update(e.clientX, e.clientY, pending.id);
+  update(e.clientX, e.clientY, pending.ids);
 }
 
 function suppressNextClick() {
@@ -224,7 +243,11 @@ function onUp(e: PointerEvent) {
   const wasDragging = dragging;
   const t = target;
   end();
-  if (!wasDragging) return;
+  if (!wasDragging) {
+    // 選択中の項目を普通にクリック → 選択を解除して、通常どおり開く
+    if (isSelected(p.id)) clearSelection();
+    return;
+  }
   suppressNextClick();
   if (t && t.kind !== 'hover') void drop(p, t);
 }
@@ -253,7 +276,17 @@ function end() {
 /** パネル内の項目で pointerdown されたときに呼ぶ */
 export function startItemPointer(e: PointerEvent, id: string, folderId: string) {
   if (e.button !== 0 || pending) return;
-  pending = { id, folderId, startX: e.clientX, startY: e.clientY, pointerId: e.pointerId };
+  const sel = ui.selection;
+  const fromSelection = !!sel && sel.folderId === folderId && sel.ids.includes(id);
+  pending = {
+    id,
+    ids: fromSelection ? [...sel!.ids] : [id],
+    fromSelection,
+    folderId,
+    startX: e.clientX,
+    startY: e.clientY,
+    pointerId: e.pointerId,
+  };
   window.addEventListener('pointermove', onMove, true);
   window.addEventListener('pointerup', onUp, true);
   window.addEventListener('pointercancel', end, true);
@@ -265,8 +298,20 @@ async function drop(p: Pending, t: Exclude<DropTarget, { kind: 'hover' }>) {
   const srcFolder = node?.parentId;
   if (!node || !srcFolder) return;
   const dstFolder = t.folderId;
-  if (isFolder(node) && isSelfOrAncestor(p.id, dstFolder)) return;
+  if (blockedBy(p.ids, dstFolder)) return;
   try {
+    if (p.fromSelection) {
+      await moveRange({
+        ids: p.ids,
+        srcFolder,
+        srcChildren: [...(bm.nodes[srcFolder]?.children ?? [])],
+        dstFolder,
+        dstChildren: [...(bm.nodes[dstFolder]?.children ?? [])],
+        index: t.kind === 'insert' ? t.index : undefined,
+        blockAnchor: t.kind === 'insert' ? t.blockAnchor : null,
+      });
+      return;
+    }
     await moveBookmark({
       id: p.id,
       srcFolder,

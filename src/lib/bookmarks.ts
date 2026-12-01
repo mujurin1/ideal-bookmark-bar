@@ -40,6 +40,21 @@ async function refresh() {
   setState('loaded', true);
 }
 
+/**
+ * 楽観的更新：chrome.bookmarks.move の結果を先に store へ反映する。
+ * 区切りの付け替えと同じ batch で反映すれば、move 後に届く refresh は同じ並びになるのでちらつかない。
+ */
+export function applyLocalOrder(folderId: string, children: readonly string[], movedId?: string) {
+  if (!state.nodes[folderId]) return;
+  setState('nodes', folderId, 'children', [...children]);
+  if (movedId && state.nodes[movedId]) setState('nodes', movedId, 'parentId', folderId);
+}
+
+/** 楽観的更新が外れたとき（move の失敗など）に、実際の状態へ戻す */
+export function refreshBookmarks() {
+  scheduleRefresh();
+}
+
 let timer: number | undefined;
 let importing = false;
 function scheduleRefresh() {

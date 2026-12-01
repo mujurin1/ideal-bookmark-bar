@@ -2,10 +2,24 @@
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import { bm, isFolder } from '../lib/bookmarks';
 import { startItemPointer } from '../lib/drag';
+import { startRightPointer } from '../lib/rangeSelect';
 import { layoutState, updateBlock, type BlockMode } from '../lib/layout';
 import type { BlockSpec } from '../lib/repair';
-import { cancelHover, closeMenusFrom, closePopovers, openMenu, scheduleHover, setUi, submenuRectOf, ui } from '../lib/ui';
+import {
+  cancelHover,
+  closeMenusFrom,
+  closePopovers,
+  inSelectedRange,
+  isSelected,
+  openMenu,
+  openSelectionMenu,
+  scheduleHover,
+  setUi,
+  submenuRectOf,
+  ui,
+} from '../lib/ui';
 import { Favicon } from './Favicon';
+import { RenameInput } from './RenameInput';
 import { ChevronRight, FolderIcon } from './Icons';
 import { handleLinkAuxClick, handleLinkClick, linkTooltip } from './linkHandlers';
 
@@ -53,7 +67,6 @@ export function Block(props: BlockProps) {
     e.stopPropagation();
     setUi({
       ctxMenu: null,
-      decorEditor: null,
       blockEditor: { x: e.clientX, y: e.clientY, folderId: props.folderId, first: first() },
     });
   };
@@ -182,33 +195,46 @@ function Item(props: ItemProps) {
 
   const style = (): JSX.CSSProperties => {
     const d = decor();
-    return d?.color ? { '--decor-color': d.color } : {};
+    return d?.bg ? { '--item-bg': `var(--bg-${d.bg})` } : {};
   };
 
   const onEnter = (e: PointerEvent & { currentTarget: HTMLElement }) => {
-    if (ui.drag) return;
+    if (ui.drag || ui.rangeSel) return;
     const el = e.currentTarget;
     if (folder()) scheduleHover(() => openMenu(props.level + 1, props.id, submenuRectOf(el)), 220);
     else scheduleHover(() => closeMenusFrom(props.level + 1), 300);
   };
 
-  const onContextMenu = (e: MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const openSingle = (x: number, y: number) =>
     setUi({
       ctxMenu: {
-        x: e.clientX,
-        y: e.clientY,
+        x,
+        y,
         kind: props.editable ? 'item' : 'bar',
         id: props.id,
         folderId: n()?.parentId ?? props.folderId,
       },
       blockEditor: null,
-      decorEditor: null,
     });
+
+  // マウスの右ボタンは rangeSelect 側で処理（その contextmenu はそちらで抑止される）。
+  // ここに来るのはキーボードのメニューキーや、バー（» メニュー）の項目
+  const onContextMenu = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openSingle(e.clientX, e.clientY);
   };
 
   const onPointerDown = (e: PointerEvent) => {
+    if (e.button === 2) {
+      // パネル内の項目だけ範囲選択できる（バー / » メニューの項目は対象外）
+      // 選択中の項目なら、動かさずに離したとき選択全体の範囲メニューを開く
+      if (props.editable)
+        startRightPointer(e, props.folderId, props.index, (x, y) =>
+          isSelected(props.id) ? openSelectionMenu(x, y, bm.nodes[props.folderId]?.children ?? []) : openSingle(x, y),
+        );
+      return;
+    }
     startItemPointer(e, props.id, props.folderId);
   };
 
@@ -216,15 +242,13 @@ function Item(props: ItemProps) {
     item: true,
     'item-folder': folder(),
     active: active(),
-    decorated: !!decor()?.color,
-    bold: !!decor()?.bold,
+    'has-bg': !!decor()?.bg,
     'ctx-target':
-      (ui.ctxMenu?.kind !== 'folder' && ui.ctxMenu?.id === props.id) || ui.decorEditor?.id === props.id,
+      (ui.ctxMenu?.kind !== 'folder' && !ui.ctxMenu?.range && ui.ctxMenu?.id === props.id) ||
+      (props.editable && inSelectedRange(props.folderId, props.index, props.id)),
     'drop-into': ui.drag?.intoFolder === props.id,
-    'drag-source': ui.drag?.id === props.id,
+    'drag-source': !!ui.drag?.ids.includes(props.id),
   });
-
-  const badge = () => (decor()?.badge ? <span class="badge">{decor()!.badge}</span> : null);
 
   return (
     <Show when={n()}>
@@ -239,6 +263,17 @@ function Item(props: ItemProps) {
           data-anchored={props.anchored ? '1' : undefined}
           data-is-folder={folder() ? '1' : undefined}
         >
+          <Show
+            when={ui.renaming !== props.id}
+            fallback={
+              <div classList={{ ...classes(), renaming: true }} style={style()}>
+                <Show when={folder()} fallback={<Favicon url={node().url!} size={iconSize()} />}>
+                  <FolderIcon size={iconSize()} />
+                </Show>
+                <RenameInput id={props.id} />
+              </div>
+            }
+          >
           <Show
             when={folder()}
             fallback={
@@ -259,7 +294,6 @@ function Item(props: ItemProps) {
                 <Show when={showLabel()}>
                   <span class="item-label">{label()}</span>
                 </Show>
-                {badge()}
               </a>
             }
           >
@@ -281,11 +315,11 @@ function Item(props: ItemProps) {
               <Show when={showLabel()}>
                 <span class="item-label">{node().title}</span>
               </Show>
-              {badge()}
               <Show when={props.mode === 'list'}>
                 <ChevronRight />
               </Show>
             </button>
+          </Show>
           </Show>
         </div>
       )}

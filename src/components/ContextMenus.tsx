@@ -1,9 +1,20 @@
-// 右クリックメニュー、ブロックの設定ポップオーバー、強調（色・太字・バッジ）ポップオーバー
+// 右クリックメニュー（表示の切り替え・背景色・区切り・名前の変更など）と、まとまりの設定ポップオーバー
 import { For, Show } from 'solid-js';
 import { bm, isFolder } from '../lib/bookmarks';
 import { isBookmarklet, isExtension, isSpecialUrl, openBookmarkManager, openSpecialUrl } from '../lib/chromeApi';
-import { layoutState, removeBreak, setDecor, setItemModeIn, splitHere, updateBlock } from '../lib/layout';
-import { blockOf, effectiveColumns } from '../lib/ops';
+import {
+  DECOR_COLORS,
+  layoutState,
+  mergeBlockIn,
+  setBlockModeIn,
+  setDecor,
+  setRangeModeIn,
+  splitHere,
+  updateBlock,
+  type BlockMode,
+  type DecorColor,
+} from '../lib/layout';
+import { blockOf, effectiveColumns, mergeTargets, rangeBlockMode } from '../lib/ops';
 import { BLOCK_MODES } from '../lib/repair';
 import { closePopovers, setUi, ui, type CtxMenu } from '../lib/ui';
 import { MODE_LABELS } from './Block';
@@ -18,14 +29,21 @@ export function ContextMenus() {
       <Show when={ui.blockEditor && !ui.blockEditor.titleOnly ? ui.blockEditor : null} keyed>
         {(b) => <BlockEditor x={b.x} y={b.y} folderId={b.folderId} first={b.first} />}
       </Show>
-      <Show when={ui.decorEditor} keyed>
-        {(d) => <DecorEditor x={d.x} y={d.y} id={d.id} />}
-      </Show>
     </>
   );
 }
 
 const MENU_MODES = BLOCK_MODES;
+
+const DECOR_LABELS: Record<DecorColor, string> = {
+  red: '赤',
+  orange: 'オレンジ',
+  yellow: '黄',
+  green: '緑',
+  blue: '青',
+  purple: '紫',
+  gray: 'グレー',
+};
 
 function openInNewTab(url: string) {
   if (isSpecialUrl(url) || !isExtension()) openSpecialUrl(url, true);
@@ -37,7 +55,22 @@ function ItemMenu(props: { menu: CtxMenu }) {
   const node = () => bm.nodes[m.id];
   const children = () => bm.nodes[m.folderId]?.children ?? [];
   const breaks = () => layoutState.layout[m.folderId]?.breaks ?? [];
+  const range = m.range;
+  /** 対象の項目（範囲なら範囲内の全項目） */
+  const targets = () => (range ? children().slice(range.from, range.to + 1) : [m.id]);
   const info = () => (m.kind === 'item' ? blockOf(children(), breaks(), m.id) : null);
+  /** 選択表示する mode：単体はそのまとまりの mode、範囲は全項目が同じまとまりのときだけ */
+  const currentMode = () => (range ? rangeBlockMode(children(), breaks(), range.from, range.to) : info()?.mode ?? null);
+  /** 選択表示する背景色：全項目が同じ色のときだけ（undefined = なし で揃っている） */
+  const currentBg = (): DecorColor | undefined | false => {
+    const bgs = targets().map((id) => layoutState.decor[id]?.bg);
+    return bgs.every((b) => b === bgs[0]) ? bgs[0] : false;
+  };
+  const setMode = (mode: BlockMode) => {
+    if (range) setRangeModeIn(m.folderId, children(), range.from, range.to, mode);
+    else setBlockModeIn(m.folderId, children(), m.id, mode);
+  };
+  const setBg = (bg: DecorColor | null) => targets().forEach((id) => setDecor(id, bg));
   const run = (fn: () => void) => () => {
     fn();
     closePopovers();
@@ -45,63 +78,102 @@ function ItemMenu(props: { menu: CtxMenu }) {
 
   return (
     <Floating x={m.x} y={m.y} class="ctx-menu">
+      <Show when={range}>
+        <div class="ctx-caption">{targets().length} 件を選択中</div>
+      </Show>
       <Show when={info()}>
         {(b) => (
           <>
-            <For each={MENU_MODES}>
-              {(mode) => (
+            {/* 表示の切り替えは 1 行に横並び。単体はまとまり全体、範囲は範囲だけを切り替える */}
+            <div class="ctx-modes" role="group" aria-label="表示">
+              <For each={MENU_MODES}>
+                {(mode) => (
+                  <button classList={{ on: currentMode() === mode }} onClick={() => setMode(mode)}>
+                    {MODE_LABELS[mode]}
+                  </button>
+                )}
+              </For>
+            </div>
+            <div class="ctx-sep" />
+            {/* 背景色（押すと即反映、メニューは開いたまま）。左端は「なし」 */}
+            <div class="ctx-swatches" role="group" aria-label="背景色">
+              <button
+                class="ctx-swatch none"
+                classList={{ on: currentBg() === undefined }}
+                title="背景色なし"
+                onClick={() => setBg(null)}
+              />
+              <For each={DECOR_COLORS}>
+                {(c) => (
+                  <button
+                    class="ctx-swatch"
+                    classList={{ on: currentBg() === c }}
+                    style={{ background: `var(--bg-${c})` }}
+                    title={DECOR_LABELS[c]}
+                    onClick={() => setBg(c)}
+                  />
+                )}
+              </For>
+            </div>
+            <div class="ctx-sep" />
+            <Show
+              when={range}
+              fallback={
                 <button
                   class="ctx-item"
-                  classList={{ checked: b().mode === mode }}
-                  onClick={run(() => setItemModeIn(m.folderId, children(), m.id, mode))}
+                  disabled={b().first}
+                  onClick={run(() => splitHere(m.folderId, children(), m.id))}
                 >
-                  <span class="check">{b().mode === mode ? '✓' : ''}</span>
-                  {MODE_LABELS[mode]}にする
+                  <span class="check" />
+                  ここで区切る
+                </button>
+              }
+            >
+              {(r) => (
+                <button
+                  class="ctx-item"
+                  onClick={run(() => setRangeModeIn(m.folderId, children(), r().from, r().to, b().mode, false))}
+                >
+                  <span class="check" />
+                  範囲をまとまりにする
                 </button>
               )}
-            </For>
-            <button
-              class="ctx-item"
-              disabled={b().first}
-              onClick={run(() => splitHere(m.folderId, children(), m.id))}
-            >
-              <span class="check" />
-              ここで区切る
-            </button>
+            </Show>
             <button
               class="ctx-item"
               onClick={() =>
                 setUi({
                   ctxMenu: null,
-                  blockEditor: { x: m.x, y: m.y, folderId: m.folderId, first: b().items[0], titleOnly: true },
+                  blockEditor: { x: m.x, y: m.y, folderId: m.folderId, first: b().items[0] },
                 })
               }
             >
               <span class="check" />
-              {b().brk?.title ? '見出しを変更…' : 'このまとまりに見出しを付ける…'}
-            </button>
-            <button
-              class="ctx-item"
-              onClick={() => setUi({ ctxMenu: null, decorEditor: { x: m.x, y: m.y, id: m.id } })}
-            >
-              <span class="check" />
-              強調…
+              まとまりを編集…
             </button>
             <div class="ctx-sep" />
           </>
         )}
       </Show>
-      <Show when={m.kind !== 'folder' && node()?.url}>
-        {(url) => (
-          <button class="ctx-item" disabled={isBookmarklet(url())} onClick={run(() => openInNewTab(url()))}>
-            <span class="check" />
-            新しいタブで開く
-          </button>
-        )}
+      <Show when={m.kind !== 'folder' && node()}>
+        <button class="ctx-item" disabled={!!range} onClick={() => setUi({ ctxMenu: null, renaming: m.id })}>
+          <span class="check" />
+          名前を変更…
+        </button>
+      </Show>
+      <Show when={m.kind !== 'folder' && (range || node()?.url)}>
+        <button
+          class="ctx-item"
+          disabled={!!range || isBookmarklet(node()?.url ?? '')}
+          onClick={run(() => openInNewTab(node()!.url!))}
+        >
+          <span class="check" />
+          新しいタブで開く
+        </button>
       </Show>
       <button
         class="ctx-item"
-        onClick={run(() => openBookmarkManager(m.kind !== 'folder' && isFolder(node()) ? m.id : m.folderId))}
+        onClick={run(() => openBookmarkManager(!range && m.kind !== 'folder' && isFolder(node()) ? m.id : m.folderId))}
       >
         <span class="check" />
         ブックマークマネージャで開く
@@ -115,6 +187,11 @@ function BlockEditor(props: { x: number; y: number; folderId: string; first: str
   const brk = () => layoutState.layout[props.folderId]?.breaks.find((b) => b.anchor === props.first);
   const mode = () => brk()?.mode ?? 'list';
   const update = (patch: Parameters<typeof updateBlock>[3]) => updateBlock(props.folderId, children(), props.first, patch);
+  const targets = () => mergeTargets(children(), layoutState.layout[props.folderId]?.breaks ?? [], props.first);
+  const merge = (dir: 'up' | 'down') => {
+    mergeBlockIn(props.folderId, children(), props.first, dir);
+    closePopovers(); // 結合するとこのまとまりは無くなる
+  };
   return (
     <Floating x={props.x + 8} y={props.y + 8} class="popover">
       <div class="pop-title">まとまりの設定</div>
@@ -161,83 +238,29 @@ function BlockEditor(props: { x: number; y: number; folderId: string; first: str
           </Show>
         </label>
       </Show>
-      <div class="pop-actions">
-        <button
-          class="danger"
-          disabled={!brk()}
-          title="区切りを削除して上のまとまりに合流します"
-          onClick={() => {
-            removeBreak(props.folderId, props.first);
-            closePopovers();
-          }}
-        >
-          まとまりを解除
-        </button>
+      {/* 結合は「閉じる」の左に小さく置く */}
+      <div class="pop-actions end">
+        <div class="merge-btns">
+          <button
+            disabled={!targets().up}
+            title={targets().up ? `上の${MODE_LABELS[targets().up!]}に入れる（表示と見出しは上のものになる）` : '上にまとまりがありません'}
+            onClick={() => merge('up')}
+          >
+            ↑ 上と結合
+          </button>
+          <button
+            disabled={!targets().down}
+            title={
+              targets().down ? `下の${MODE_LABELS[targets().down!]}に入れる（表示と見出しは下のものになる）` : '下にまとまりがありません'
+            }
+            onClick={() => merge('down')}
+          >
+            ↓ 下と結合
+          </button>
+        </div>
         <button onClick={closePopovers}>閉じる</button>
       </div>
     </Floating>
   );
 }
 
-const SWATCHES = ['#d93025', '#e8710a', '#f9ab00', '#188038', '#1a73e8', '#9334e6', '#d01884', '#5f6368'];
-
-function DecorEditor(props: { x: number; y: number; id: string }) {
-  const d = () => layoutState.decor[props.id] ?? {};
-  const node = () => bm.nodes[props.id];
-  return (
-    <Floating x={props.x + 4} y={props.y + 4} class="popover">
-      <div class="pop-title">強調</div>
-      <div class="pop-sub" title={node()?.title}>
-        {node()?.title || node()?.url || ''}
-      </div>
-      <div class="field">
-        <span>色</span>
-        <div class="swatches">
-          <button
-            class="swatch none"
-            classList={{ on: !d().color }}
-            title="なし"
-            onClick={() => setDecor(props.id, { color: undefined })}
-          />
-          <For each={SWATCHES}>
-            {(c) => (
-              <button
-                class="swatch"
-                classList={{ on: d().color === c }}
-                style={{ background: c }}
-                title={c}
-                onClick={() => setDecor(props.id, { color: c })}
-              />
-            )}
-          </For>
-          <input
-            type="color"
-            title="任意の色"
-            value={d().color && /^#[0-9a-f]{6}$/i.test(d().color!) ? d().color : '#1a73e8'}
-            onInput={(e) => setDecor(props.id, { color: e.currentTarget.value })}
-          />
-        </div>
-      </div>
-      <label class="field inline">
-        <input type="checkbox" checked={!!d().bold} onChange={(e) => setDecor(props.id, { bold: e.currentTarget.checked })} />
-        <span>太字</span>
-      </label>
-      <label class="field">
-        <span>バッジ</span>
-        <input
-          type="text"
-          maxLength={12}
-          placeholder="例: NEW / 本番"
-          value={d().badge ?? ''}
-          onInput={(e) => setDecor(props.id, { badge: e.currentTarget.value })}
-        />
-      </label>
-      <div class="pop-actions">
-        <button class="danger" onClick={() => setDecor(props.id, null)}>
-          強調をクリア
-        </button>
-        <button onClick={() => setUi('decorEditor', null)}>閉じる</button>
-      </div>
-    </Floating>
-  );
-}

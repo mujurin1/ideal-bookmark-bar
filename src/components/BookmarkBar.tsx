@@ -4,6 +4,7 @@ import { BAR_ID, bm, isFolder, OTHER_ID } from '../lib/bookmarks';
 import { startItemPointer } from '../lib/drag';
 import { closeAllMenus, OVERFLOW_ID, openMenu, rectOf, setUi, ui } from '../lib/ui';
 import { Favicon } from './Favicon';
+import { RenameInput } from './RenameInput';
 import { ChevronDouble, FolderIcon } from './Icons';
 import { handleLinkAuxClick, handleLinkClick, linkTooltip } from './linkHandlers';
 
@@ -43,7 +44,7 @@ function BarItem(props: { id: string; measure?: boolean; index?: number }) {
   };
   const dragClasses = () => ({
     'drop-into': !props.measure && ui.drag?.intoFolder === props.id,
-    'drag-source': !props.measure && ui.drag?.id === props.id,
+    'drag-source': !props.measure && !!ui.drag?.ids.includes(props.id),
   });
   return (
     <Show when={n()}>
@@ -53,6 +54,17 @@ function BarItem(props: { id: string; measure?: boolean; index?: number }) {
           data-bar-id={props.measure ? undefined : props.id}
           data-index={props.measure ? undefined : props.index}
           data-is-folder={isFolder(node()) ? '1' : undefined}
+        >
+        <Show
+          when={props.measure || ui.renaming !== props.id}
+          fallback={
+            <span class="bar-item renaming">
+              <Show when={isFolder(node())} fallback={<Favicon url={node().url!} size={16} />}>
+                <FolderIcon />
+              </Show>
+              <RenameInput id={props.id} />
+            </span>
+          }
         >
         <Show
           when={isFolder(node())}
@@ -99,6 +111,7 @@ function BarItem(props: { id: string; measure?: boolean; index?: number }) {
               <span class="bar-label">{node().title}</span>
             </Show>
           </button>
+        </Show>
         </Show>
         </span>
       )}
