@@ -6,11 +6,12 @@
 //   ストアのアイコン 128×128（絵は 96×96 ＋各辺 16px の透明な余白）
 // - dist を --load-extension した Chromium（毎回新しい一時プロファイル）で、デモデータを入れて撮る
 // - 背景画像はこのスクリプトで SVG から自作する（外部の画像やテーマは使わない）
-// - 出力: store/screenshots/<lang>/{1-panel,2-context-menu,3-range-drag,4-search-shortcuts,5-settings}.png,
+// - 出力: store/screenshots/<lang>/{1-panel,2-context-menu,3-range-drag,4-corner-drag,5-settings}.png,
 //         promo-small-440x280.png, promo-marquee-1400x560.png
 //   アイコン: public/icons/icon{16,32,48,128}.png（manifest の icons）
 // - --mine：本人のブックマーク（Chrome の Bookmarks）と拡張の全データの書き出しで撮る（store/screenshots-mine/<lang>/）。
 //   --bookmarks / --data / --theme / --open で個別に指定できる。名前や URL はログに出さない
+// - 今日のロゴ（Doodle）は拡張の通常の取得で表示して撮る（取得できなければ Google のロゴ）。--no-doodle で非表示
 // - --theme <Chrome テーマのフォルダ>（または環境変数 IBB_THEME）で、そのテーマの背景と色で撮る。
 //   テーマのファイルは読むだけで、リポジトリにはコピーしない
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -37,6 +38,8 @@ const DIST = join(ROOT, 'dist');
 const OUT = join(ROOT, 'store', 'screenshots');
 const WORK = join(ROOT, 'store', '.tmp');
 const OUT_MINE = join(ROOT, 'store', 'screenshots-mine');
+/** 今日のロゴを写すか（--no-doodle で非表示） */
+let SHOW_DOODLE = true;
 
 const ALL_LANGS = ['ja', 'en', 'zh_CN', 'zh_TW', 'ko'] as const;
 type Lang = (typeof ALL_LANGS)[number];
@@ -314,9 +317,9 @@ async function setupDemo(page: Page, lang: Lang, bg: Backdrop) {
   ]).items;
 
   await page.evaluate(
-    async ({ ids, n, lang, favorites, corner }) => {
+    async ({ ids, n, favorites, corner, showDoodle }) => {
+      // 言語は「自動」のまま（Chrome の --lang で切り替わる）
       await chrome.storage.local.set({
-        lang,
         layout: {
           [ids.dev]: {
             width: 560,
@@ -332,15 +335,15 @@ async function setupDemo(page: Page, lang: Lang, bg: Backdrop) {
         ntp: {
           search: { show: true, position: 'center' },
           fav: { show: true, source: 'mine', max: 10, cols: 5 },
-          // 他者の作品（Doodle）や外部の画像を写さないよう、ロゴは出さない
-          logo: { show: false, fallback: 'none' },
+          // 今日のロゴ（--no-doodle なら出さない）
+          logo: { show: showDoodle, fallback: 'google' },
           settingsTab: 'look',
         },
       });
       await chrome.storage.sync.set(favorites);
       await chrome.storage.sync.set(corner);
     },
-    { ids, n, lang, favorites, corner },
+    { ids, n, favorites, corner, showDoodle: SHOW_DOODLE },
   );
 
   // 背景：テーマのフォルダが指定されていれば、拡張の「テーマから取り込む」と同じ入力から読み込む（読むだけ）。
@@ -374,6 +377,213 @@ async function shoot(page: Page, file: string) {
   writeFileSync(file, await page.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 800 } }));
 }
 
+/**
+ * 3 枚目：一番深いパネル（フライアウト）の上の方の連続 3 件を右ドラッグで範囲選択し、
+ * 親のパネルのアイコン列（無ければグリッド、どちらも無ければリストの末尾）へ向けて左ドラッグしている途中。
+ * 挿入線・プレビュー・選択の枠が互いに重ならない位置をカーソルの候補から探す（bounding box で確認）。
+ */
+async function rangeDragScene(page: Page, deep: number, file: string) {
+  const parent = Math.max(0, deep - 1);
+  const fly = page.locator(`.popup[data-level="${deep}"] .item-wrap`);
+  const n = await fly.count();
+  if (n >= 2) {
+    const count = Math.min(3, n);
+    const box = async (i: number) => (await fly.nth(i).boundingBox())!;
+    const a = await box(0);
+    const b = await box(count - 1);
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
+    await page.mouse.up({ button: 'right' });
+    await page.waitForSelector('.ctx-menu');
+    await page.keyboard.press('Escape'); // メニューを閉じても選択は残る
+    await settle(page);
+
+    // 移動先：親のパネルのアイコン列 → グリッド → リストの末尾の項目
+    const sel = (cls: string) => page.locator(`.popup[data-level="${parent}"] .${cls} .item-wrap`);
+    let target = sel('block-iconRow');
+    let horizontal = true;
+    if (!(await target.count())) target = sel('block-grid');
+    if (!(await target.count())) {
+      target = page.locator(`.popup[data-level="${parent}"] .item-wrap`);
+      horizontal = false;
+    }
+    const t = (await target.last().boundingBox())!;
+    // 候補：アイコン列・グリッドは項目の右端の少し右（同じブロックの余白でも「後ろ」になる）、リストは項目の下半分の左寄り
+    const cands: [number, number][] = horizontal
+      ? [
+          [t.x + t.width + 3, t.y + t.height * 0.6],
+          [t.x + t.width + 8, t.y + t.height * 0.9],
+          [t.x + t.width - 3, t.y + t.height * 0.8],
+          [t.x + t.width + 20, t.y + t.height * 0.4],
+          [t.x + t.width + 36, t.y + t.height * 0.95],
+          [t.x + t.width + 3, t.y + 3],
+        ]
+      : [
+          [t.x + 40, t.y + t.height - 4],
+          [t.x + 80, t.y + t.height - 3],
+          [t.x + 24, t.y + t.height * 0.6],
+        ];
+    const first = await box(0);
+    await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+    await page.mouse.down();
+    let ok = false;
+    for (const [x, y] of cands) {
+      await page.mouse.move(Math.round(x), Math.round(y), { steps: 10 });
+      await page.waitForTimeout(250);
+      ok = await page.evaluate(
+        ({ horizontal, edge }) => {
+          const r = (el: Element | null) => el?.getBoundingClientRect() ?? null;
+          const line = r(document.querySelector('.drop-line'));
+          const ghost = r(document.querySelector('.drag-ghost'));
+          const sels = [...document.querySelectorAll('.item.drag-source')].map((e) => e.getBoundingClientRect());
+          if (!line || !ghost || !sels.length) return false;
+          // 線が狙った項目の端に出ているか
+          if (horizontal ? Math.abs(line.left - edge) > 6 : line.width < 20) return false;
+          const hit = (p: DOMRect, q: DOMRect) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+          return !hit(line, ghost) && !sels.some((s) => hit(s, ghost) || hit(s, line));
+        },
+        { horizontal, edge: t.x + t.width },
+      );
+      if (ok) break;
+    }
+    if (!ok) console.warn('  3 枚目：線・プレビュー・選択が重ならない位置が見つかりませんでした（最後の候補で撮ります）');
+    await settle(page);
+  }
+  await shoot(page, file);
+  await page.keyboard.press('Escape'); // 落とさずに取り消す
+  await page.mouse.move(1270, 640);
+  await page.mouse.up();
+}
+
+/**
+ * 今日のロゴ（拡張の通常の取得）の画像の読み込みを待つ。取得できなければ「ロゴが無い日」と同じ扱い
+ * （Google のロゴ）にして撮る
+ */
+async function ensureLogo(page: Page) {
+  if (!SHOW_DOODLE) return;
+  const loaded = () =>
+    page
+      .waitForFunction(
+        () => {
+          const img = document.querySelector<HTMLImageElement>('.ntp-logo img');
+          return !!img && img.complete && img.naturalWidth > 0;
+        },
+        null,
+        { timeout: 15000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+  if (await loaded()) return;
+  console.log('  今日のロゴを取得できなかったため、Google のロゴで撮ります');
+  await page.evaluate(async () => {
+    const d = new Date();
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    await chrome.storage.local.set({ doodle: { date, fetchedAt: Date.now(), doodle: null } });
+  });
+  await page.reload();
+  await page.waitForSelector('.bar-item');
+  if (!(await loaded())) console.warn('  Google のロゴも読み込めませんでした（ロゴなしで撮ります）');
+}
+
+/**
+ * 4 枚目：バーのフォルダのパネル（左）からブックマークを 1 件ドラッグし、右上のグループに重ねて待って
+ * パネル（右）を開き、先頭のタイルの前に縦の挿入線を出している途中。背景にロゴ・検索バー・お気に入りが見える。
+ * フォルダは、開いたパネルの右端が右上のパネルの左端より 16px 以上左にあるものを、preferred → 左から順に選ぶ。
+ * 返り値は選んだフォルダ名（ログ用。中のブックマーク名は出さない）
+ */
+async function cornerDragScene(page: Page, file: string, preferred?: string): Promise<string | null> {
+  const blank = async () => {
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Escape');
+    await page.mouse.move(1270, 640);
+  };
+  const hasGroup = (await page.locator('.corner-group-btn').count()) > 0;
+  // 右上のパネルの左端を測る（グループが無ければ右上の置き場の左端）
+  let cornerLeft: number;
+  if (hasGroup) {
+    await page.locator('.corner-group-btn').first().click();
+    await page.waitForSelector('.corner-panel');
+    cornerLeft = (await page.locator('.corner-panel').boundingBox())!.x;
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+  } else cornerLeft = (await page.locator('.corner').boundingBox())?.x ?? 1280;
+
+  const labels = await page.$$eval('.bar-main .bar-folder .bar-label', (els) => els.map((e) => e.textContent ?? ''));
+  const order = preferred && labels.includes(preferred) ? [preferred, ...labels.filter((l) => l !== preferred)] : labels;
+  let chosen: string | null = null;
+  for (const name of order) {
+    await blank();
+    await page
+      .locator('.bar-main .bar-folder')
+      .filter({ has: page.locator('.bar-label', { hasText: new RegExp(`^${escapeRe(name)}$`) }) })
+      .first()
+      .click();
+    await page.waitForSelector('.popup[data-level="0"]');
+    await settle(page);
+    const panel = (await page.locator('.popup[data-level="0"]').boundingBox())!;
+    const links = page.locator('.popup[data-level="0"] .item-wrap:not([data-is-folder])');
+    if (panel.x + panel.width <= cornerLeft - 16 && (await links.count())) {
+      chosen = name;
+      break;
+    }
+  }
+  if (!chosen) {
+    console.warn('  4 枚目：右上のパネルと重ならないフォルダが見つかりませんでした');
+    await blank();
+    await shoot(page, file);
+    return null;
+  }
+
+  // ドラッグを始めて、右上のグループに重ねて待つ（dwell でパネルが開く）
+  const src = (await page.locator('.popup[data-level="0"] .item-wrap:not([data-is-folder])').first().boundingBox())!;
+  await page.mouse.move(src.x + src.width / 2, src.y + src.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(src.x + src.width / 2 + 12, src.y + src.height / 2 + 4, { steps: 4 });
+  if (hasGroup) {
+    const g = (await page.locator('.corner-group-btn').first().boundingBox())!;
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2, { steps: 14 });
+    await page.waitForSelector('.corner-panel', { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(300);
+  }
+  // 先頭のタイル（グループが無ければ右上の先頭の項目）の左半分へ
+  const first = hasGroup ? page.locator('.corner-panel .corner-tile').first() : page.locator('.corner > .corner-item').first();
+  const t = (await first.boundingBox())!;
+  const cands: [number, number][] = [
+    [t.x + 5, t.y + 8],
+    [t.x + 5, t.y + 16],
+    [t.x + 8, t.y + 4],
+    [t.x + 5, t.y + t.height - 6],
+    [t.x + 12, t.y + 24],
+  ];
+  let ok = false;
+  for (const [x, y] of cands) {
+    await page.mouse.move(Math.round(x), Math.round(y), { steps: 8 });
+    await page.waitForTimeout(250);
+    ok = await page.evaluate(() => {
+      const r = (el: Element | null) => el?.getBoundingClientRect() ?? null;
+      const line = r(document.querySelector('.drop-line'));
+      const ghost = r(document.querySelector('.drag-ghost'));
+      const left = r(document.querySelector('.popup[data-level="0"]'));
+      const right = r(document.querySelector('.corner-panel'));
+      if (!line || !ghost || !left) return false;
+      const hit = (p: DOMRect, q: DOMRect) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+      const titles = [...document.querySelectorAll('.corner-tile-title, .corner-link span')].map((e) => e.getBoundingClientRect());
+      if (titles.some((tt) => hit(tt, ghost))) return false;
+      if (hit(left, ghost) || hit(left, line)) return false;
+      if (right && hit(left, right)) return false;
+      return !hit(line, ghost);
+    });
+    if (ok) break;
+  }
+  if (!ok) console.warn('  4 枚目：線・プレビュー・パネルが重ならない位置が見つかりませんでした（最後の候補で撮ります）');
+  await settle(page);
+  await shoot(page, file);
+  await page.keyboard.press('Escape'); // 右上には追加しない
+  await page.mouse.move(1270, 640);
+  await page.mouse.up();
+  return chosen;
+}
+
 const item = (page: Page, title: string) =>
   page.locator('.popup .item-wrap').filter({ has: page.locator(`.item[title^="${title}"], .item:has(.item-label:text-is("${title}"))`) }).first();
 
@@ -402,6 +612,7 @@ async function shootScenes(ctx: BrowserContext, lang: Lang, bg: Backdrop, dir: s
   await page.waitForSelector('#root');
   await page.waitForTimeout(800);
   await setupDemo(page, lang, bg);
+  await ensureLogo(page);
   const n = NAMES[lang];
   const openDev = async () => {
     await page.locator('.bar-folder', { hasText: n.dev }).first().click();
@@ -436,38 +647,17 @@ async function shootScenes(ctx: BrowserContext, lang: Lang, bg: Backdrop, dir: s
   }
   await shoot(page, join(dir, '2-context-menu.png'));
 
-  // 3. 範囲選択してドラッグしている途中（挿入線と「N 件」）
+  // 3. フライアウトの 3 件を範囲選択し、親のパネルのアイコン列の末尾へドラッグしている途中
   await closeAll();
   await openDev();
-  {
-    const a = await center(page, 'React');
-    const b = await center(page, 'Python');
-    await page.mouse.move(a.x, a.y);
-    await page.mouse.down({ button: 'right' });
-    await page.mouse.move(b.x, b.y, { steps: 6 });
-    await page.mouse.up({ button: 'right' });
-    await page.waitForSelector('.ctx-menu');
-    await page.keyboard.press('Escape'); // メニューを閉じても選択は残る
-    await settle(page);
-    const from = await center(page, 'Vue.js');
-    const to = await center(page, 'Azure');
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(to.b.x + 4, to.y, { steps: 12 });
-    await page.mouse.move(to.b.x + 3, to.y + 2, { steps: 2 });
-    await settle(page);
-  }
-  await shoot(page, join(dir, '3-range-drag.png'));
-  await page.keyboard.press('Escape');
-  await page.mouse.up();
-
-  // 4. 検索バーとお気に入り（パネルは閉じる）＋右上の Google アプリのグループを開いた状態
-  await closeAll();
-  await page.click('.corner-group-btn');
-  await page.waitForSelector('.corner-panel');
-  await page.locator('.favorites a.fav-tile').nth(2).hover();
+  await item(page, n.archive).hover();
+  await page.waitForSelector('.popup.flyout');
   await settle(page);
-  await shoot(page, join(dir, '4-search-shortcuts.png'));
+  await rangeDragScene(page, 1, join(dir, '3-range-drag.png'));
+
+  // 4. バーのフォルダのパネルから、右上のグループのパネルへブックマークをドラッグしている途中
+  await closeAll();
+  await cornerDragScene(page, join(dir, '4-corner-drag.png'), n.work);
 
   // 5. 設定（外観タブ。言語の選択が見える）
   await closeAll();
@@ -554,6 +744,8 @@ interface MineOptions {
   dataFile: string;
   themeDir?: string;
   openPath: string[];
+  /** 4 枚目で開くバーのフォルダ（無ければ左から自動で選ぶ） */
+  cornerFolder?: string;
 }
 
 /** 一時プロファイルに同じブックマークの木を作り、「元の ID → 新しい ID」の対応表を返す */
@@ -649,10 +841,10 @@ async function shootMine(profile: string, lang: Lang, opts: MineOptions, bgFile:
     const missing = await countMissingFavicons(page, urls);
     console.log(`  ファビコンが取れなかった URL: ${missing} / ${urls.length} 件`);
 
-    // 拡張のデータ：ID を付け替え、言語は撮影言語、今日のロゴは出さない。拡張の「読み込み」と同じ経路で入れる
+    // 拡張のデータ：ID を付け替え、言語は自動、今日のロゴは表示（--no-doodle なら非表示）。拡張の「読み込み」と同じ経路で入れる
     const data = remapBackupIds(parsed, map);
-    data.lang = lang;
-    data.ntp = { ...(data.ntp ?? {}), logo: { show: false, fallback: 'none' }, settingsTab: 'look' };
+    delete data.lang; // 言語は「自動」のまま（Chrome の --lang で切り替わる）
+    data.ntp = { ...(data.ntp ?? {}), logo: { show: SHOW_DOODLE, fallback: 'google' }, settingsTab: 'look' };
     writeFileSync(tmpData, JSON.stringify(makeBackupFile(data, new Date())));
     await page.reload();
     await page.waitForSelector('.bar-item');
@@ -673,6 +865,7 @@ async function shootMine(profile: string, lang: Lang, opts: MineOptions, bgFile:
     await page.reload(); // お知らせを消す
     await page.waitForSelector('.bar-item');
     await page.waitForTimeout(1000);
+    await ensureLogo(page);
 
     /** 何も無いところ（リンクやボタンの無い場所）を探して押す。本人のデータでは配置が分からないため */
     const clickBlank = async () => {
@@ -745,48 +938,15 @@ async function shootMine(profile: string, lang: Lang, opts: MineOptions, bgFile:
     }
     await shoot(page, join(dir, '2-context-menu.png'));
 
-    // 3. 一番深いパネルで、連続する 3 件（足りなければ 2 件）を範囲選択してドラッグしている途中
+    // 3. 一番深いパネルの上の方の 3 件を範囲選択し、親のパネルのアイコン列（グリッド / リスト）の末尾へドラッグしている途中
     await closeAll();
     deep = await openPath();
-    {
-      const all = page.locator(`.popup[data-level="${deep}"] .item-wrap`);
-      const n = await all.count();
-      if (n >= 2) {
-        const start = n >= 4 ? 1 : 0;
-        const count = Math.min(3, n - start);
-        const a = await centerOf(all.nth(start));
-        const b = await centerOf(all.nth(start + count - 1));
-        await page.mouse.move(a.x, a.y);
-        await page.mouse.down({ button: 'right' });
-        await page.mouse.move(b.x, b.y, { steps: 6 });
-        await page.mouse.up({ button: 'right' });
-        await page.waitForSelector('.ctx-menu');
-        await page.keyboard.press('Escape');
-        await settle(page);
-        const from = await centerOf(all.nth(start));
-        // 先頭の項目の上半分へ（選択が先頭からなら、最後の項目の下半分へ）
-        const to = start > 0 ? await centerOf(all.nth(0)) : await centerOf(all.nth(n - 1));
-        const ty = start > 0 ? to.b.y + 4 : to.b.y + to.b.height - 4;
-        await page.mouse.move(from.x, from.y);
-        await page.mouse.down();
-        await page.mouse.move(to.x + 20, ty, { steps: 12 });
-        await page.mouse.move(to.x + 22, ty + 1, { steps: 2 });
-        await settle(page);
-      }
-    }
-    await shoot(page, join(dir, '3-range-drag.png'));
-    await page.keyboard.press('Escape');
-    await page.mouse.move(1270, 640);
-    await page.mouse.up();
+    await rangeDragScene(page, deep, join(dir, '3-range-drag.png'));
 
-    // 4. 検索バー・お気に入り・右上のリンク（グループがあれば開く）
+    // 4. バーのフォルダのパネルから、右上のグループのパネルへブックマークをドラッグしている途中
     await closeAll();
-    if (await page.locator('.corner-group-btn').count()) {
-      await page.locator('.corner-group-btn').first().click();
-      await page.waitForSelector('.corner-panel');
-      await settle(page);
-    }
-    await shoot(page, join(dir, '4-search-shortcuts.png'));
+    const used = await cornerDragScene(page, join(dir, '4-corner-drag.png'), opts.cornerFolder);
+    if (used) console.log(`  4 枚目のフォルダ: ${used}`);
 
     // 5. 設定（外観タブ）
     await closeAll();
@@ -805,13 +965,14 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 async function main() {
   const args = process.argv.slice(2);
-  const VALUE_OPTS = ['--theme', '--bookmarks', '--data', '--open'];
+  const VALUE_OPTS = ['--theme', '--bookmarks', '--data', '--open', '--corner-folder'];
   const opt = (name: string) => {
     const i = args.indexOf(name);
     return i >= 0 ? args[i + 1] : undefined;
   };
   const langs = (args.filter((a, i) => !a.startsWith('--') && !VALUE_OPTS.includes(args[i - 1])) as Lang[]).filter((l) => ALL_LANGS.includes(l));
   const mine = args.includes('--mine');
+  SHOW_DOODLE = !args.includes('--no-doodle');
   const targets: Lang[] = langs.length ? langs : mine ? ['ja'] : [...ALL_LANGS];
   const themeDir = opt('--theme') ?? process.env.IBB_THEME ?? (mine ? (findInstalledTheme() ?? undefined) : undefined);
   mkdirSync(WORK, { recursive: true });
@@ -837,6 +998,7 @@ async function main() {
       dataFile,
       themeDir,
       openPath: (opt('--open') ?? 'ゲーム/ゲームサイト').split('/').filter(Boolean),
+      cornerFolder: opt('--corner-folder'),
     };
     console.log(`• --mine（データ: ${basename(dataFile)}、テーマ: ${themeDir ? 'あり' : 'なし'}）`);
     for (const lang of targets) {

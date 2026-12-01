@@ -140,19 +140,21 @@ bun run screenshots --mine en --open "ゲーム/ゲームサイト"   # 言語�
   拡張の「読み込み」と同じ経路で入れる。無ければ止まるので、先に設定の「データ」タブで書き出しておく。
 - `--theme`（既定: Preferences の `extensions.theme.pack`）は、書き出しにテーマも背景画像も無いときだけ使う。
 - `--open`（既定: `ゲーム/ゲームサイト`）はバーのフォルダ名 / サブフォルダ名のパス。見つからなければ候補のフォルダ名を出して止まる。
-- 撮る場面: 1 パスを開いた状態 / 2 一番深いパネルの右クリックメニュー / 3 範囲選択してドラッグ中 / 4 検索バー・お気に入り・右上のリンク / 5 設定。今日のロゴは出さない。
+- 撮る場面: 1 パスを開いた状態 / 2 一番深いパネルの右クリックメニュー / 3 フライアウトの 3 件を範囲選択し、親のパネルのアイコン列（グリッド / リスト）の末尾へドラッグ中 / 4 バーのフォルダのパネルから右上のグループのパネルへドラッグ中（`--corner-folder` でフォルダを指定。無ければ左から自動）/ 5 設定。
 - ファビコンは、写る可能性のある URL（パスのフォルダの中身・バー直下・お気に入り・右上のリンク）だけ事前に開く。ログには件数だけを出し、名前や URL は出さない。
 - 出力には本人のデータが写るので共有しないこと（store/ は .gitignore 済み）。一時的に作る読み込み用のファイルは撮影後に消す。
 
 - 初回は Playwright のブラウザが必要: `bunx playwright install chromium`
 - 出力: `store/screenshots/<lang>/`
-  - `1-panel.png` / `2-context-menu.png` / `3-range-drag.png` / `4-search-shortcuts.png` / `5-settings.png`（1280×800）
+  - `1-panel.png` / `2-context-menu.png` / `3-range-drag.png` / `4-corner-drag.png` / `5-settings.png`（1280×800）
   - `promo-small-440x280.png`、`promo-marquee-1400x560.png`
   - `store/` は生成物（テーマの画像が写る）なので .gitignore 済み。コミットしない
 - アイコン: `public/icons/icon{16,32,48,128}.png` も同じスクリプトが SVG から書き出す（manifest の `icons`。128 は絵 96×96 ＋余白 16px）
+- 言語は拡張の設定では固定せず（「自動」のまま）、Chromium の `--lang` だけで切り替える。
 - 仕組み: dist を `--load-extension` した Chromium（一時プロファイル）で、`chrome.bookmarks.create` と storage にデモデータを入れて撮る。
   ファビコンを出すため、最初にデモのサイトを一度開いてキャッシュさせる（ネットワークが必要）。
-  今日のロゴは写さない（他者の作品の Doodle を写さないため）。
+  今日のロゴ（Doodle）は拡張の通常の取得で表示し、画像の読み込みを待ってから撮る（取得できなければ「ロゴが無い日」と同じく Google のロゴ）。
+  ロゴを隠したいときは `--no-doodle`。
 - 背景: `--theme` が無ければ、スクリプトが SVG で自作した背景画像（`store/.tmp/background.png`）を使う。
   `--theme` を使う場合、テーマのファイルは読むだけで、リポジトリにはコピーしない。謝辞は [STORE.md](STORE.md)。
 - 公式の規格: <https://developer.chrome.com/docs/webstore/images>
