@@ -1107,7 +1107,8 @@ button.danger {
   align-items: center;
   gap: 28px;
   /* 中央：縦中央より少し上 */
-  padding: max(48px, calc(50vh - 34px - 170px)) 16px 32px;
+  /* 下に余白を付けると、中身が収まっていてもスクロールバーが出るので付けない */
+  padding: max(48px, calc(50vh - 34px - 170px)) 16px 0;
 }
 
 /* 高さが足りないときは中身を縮めずにスクロールさせる（flex の既定の shrink で検索バーなどが潰れないように） */
@@ -1148,11 +1149,15 @@ button.danger {
   font-size: calc(var(--panel-font-size, 12px) + 4px);
 }
 
+/* 1 行の件数は設定値（--fav-cols）が上限。幅が足りなければ件数を減らして折り返す（横にはみ出さない） */
 .favorites {
   --fav-tile-w: 112px;
+  --fav-gap: 4px;
   display: grid;
+  grid-template-columns: repeat(auto-fill, var(--fav-tile-w));
   justify-content: center;
-  gap: 4px;
+  gap: var(--fav-gap);
+  width: min(100%, calc(var(--fav-cols, 5) * var(--fav-tile-w) + (var(--fav-cols, 5) - 1) * var(--fav-gap)));
 }
 
 .fav-tile {

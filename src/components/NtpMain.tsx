@@ -199,7 +199,7 @@ function Favorites() {
   const f = () => ntpState.fav;
   const mine = () => favState.items.slice(0, f().max);
   return (
-    <div class="favorites" style={{ 'grid-template-columns': `repeat(${f().cols}, var(--fav-tile-w))` }}>
+    <div class="favorites" style={{ '--fav-cols': f().cols }}>
       <Show
         when={f().source === 'mine'}
         fallback={
