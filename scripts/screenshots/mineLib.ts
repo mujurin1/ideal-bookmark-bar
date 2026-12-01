@@ -2,7 +2,7 @@
 // ブックマークの名前や URL はログに出さない（件数だけ）。
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BackupData } from '../src/lib/backupPure.ts';
+import type { BackupData } from '../../src/lib/backupPure.ts';
 
 /** Chrome の Bookmarks ファイルの節 */
 export interface ChromeBookmarkNode {
