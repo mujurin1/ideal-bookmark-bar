@@ -22,11 +22,13 @@ export interface CtxMenu {
   x: number;
   y: number;
   /** item = パネル内の項目、bar = バー / » メニューの項目、folder = パネルの余白 */
-  kind: 'item' | 'bar' | 'folder';
+  kind: 'item' | 'bar' | 'folder' | 'fav' | 'top';
   /** 対象のブックマーク / フォルダ ID */
   id: string;
   /** 対象が属するフォルダ（folder のときは id と同じ） */
   folderId: string;
+  /** お気に入りのタイル（kind が fav / top のとき）の URL */
+  url?: string;
   /** 右ドラッグで選んだ範囲（folderId の子の位置。from <= to） */
   range?: { from: number; to: number };
 }
@@ -97,6 +99,8 @@ interface UiState {
   menus: MenuEntry[];
   ctxMenu: CtxMenu | null;
   blockEditor: BlockEditor | null;
+  /** お気に入りの追加 / 編集ポップオーバー（id が無ければ追加） */
+  favEditor: { x: number; y: number; id?: string } | null;
   /** その場で名前を変更中のブックマーク / フォルダ ID */
   renaming: string | null;
   drag: DragState | null;
@@ -111,6 +115,7 @@ export const [ui, setUi] = createStore<UiState>({
   menus: [],
   ctxMenu: null,
   blockEditor: null,
+  favEditor: null,
   drag: null,
   rangeSel: null,
   selection: null,
@@ -151,10 +156,10 @@ export function closeMenusFrom(level: number) {
 export const closeAllMenus = () => closeMenusFrom(0);
 
 export function closePopovers() {
-  setUi({ ctxMenu: null, blockEditor: null });
+  setUi({ ctxMenu: null, blockEditor: null, favEditor: null });
 }
 
-export const hasPopover = () => !!(ui.ctxMenu || ui.blockEditor);
+export const hasPopover = () => !!(ui.ctxMenu || ui.blockEditor || ui.favEditor);
 
 // ---- ホバーでフライアウトを開閉するためのタイマー ----
 let hoverTimer: number | undefined;

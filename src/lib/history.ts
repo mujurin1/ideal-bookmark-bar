@@ -22,6 +22,31 @@ export function registerLayoutAccess(a: LayoutAccess) {
   access = a;
 }
 
+/** レイアウト以外で履歴に含める状態（お気に入りなど）。丸ごとのスナップショットを比べる */
+export interface ExtraAccess {
+  snapshot(): unknown;
+  apply(v: unknown): void;
+}
+const extras: Record<string, ExtraAccess> = {};
+export function registerExtraState(name: string, a: ExtraAccess) {
+  extras[name] = a;
+}
+
+type Snap = ReturnType<LayoutAccess['snapshot']> & { extras: Record<string, unknown> };
+const takeSnapshot = (): Snap => ({
+  ...access!.snapshot(),
+  extras: Object.fromEntries(Object.entries(extras).map(([k, a]) => [k, a.snapshot()])),
+});
+
+/** name の状態を含む履歴を捨てる（他の端末からの変更などで整合が取れなくなったとき） */
+export function discardHistoryOf(name: string) {
+  const keep = (e: Entry) => !(name in e.extras);
+  const u = undoStack.filter(keep);
+  const r = redoStack.filter(keep);
+  undoStack.splice(0, undoStack.length, ...u);
+  redoStack.splice(0, redoStack.length, ...r);
+}
+
 interface Change<T> {
   before: T | null;
   after: T | null;
@@ -31,6 +56,7 @@ interface Entry {
   label: string;
   layouts: Record<string, Change<FolderLayout>>;
   decors: Record<string, Change<Decor>>;
+  extras: Record<string, Change<unknown>>;
   ops: BmOp[];
   /** 同じキーの連続した記録は 1 件にまとめる（ポップオーバーでの見出しの入力など） */
   mergeKey?: string;
@@ -44,7 +70,7 @@ let tx: {
   depth: number;
   label: string;
   mergeKey?: string;
-  before: ReturnType<LayoutAccess['snapshot']>;
+  before: Snap;
   ops: BmOp[];
   aborted: boolean;
 } | null = null;
@@ -61,7 +87,7 @@ export function beginRecord(label: string, mergeKey?: string) {
     tx.depth++;
     return;
   }
-  tx = { depth: 1, label, mergeKey, before: access.snapshot(), ops: [], aborted: false };
+  tx = { depth: 1, label, mergeKey, before: takeSnapshot(), ops: [], aborted: false };
 }
 
 /** ブックマークの操作を今の記録に加える */
@@ -80,7 +106,7 @@ export function commitRecord() {
   const t = tx;
   tx = null;
   if (t.aborted || !access) return;
-  finalize(t.label, t.mergeKey, t.before, access.snapshot(), t.ops);
+  finalize(t.label, t.mergeKey, t.before, takeSnapshot(), t.ops);
 }
 
 /** 同期の操作を 1 件として記録する */
@@ -99,8 +125,8 @@ const layoutKey = (l: FolderLayout | undefined) => (l ? JSON.stringify({ w: l.wi
 function finalize(
   label: string,
   mergeKey: string | undefined,
-  before: ReturnType<LayoutAccess['snapshot']>,
-  after: ReturnType<LayoutAccess['snapshot']>,
+  before: Snap,
+  after: Snap,
   ops: BmOp[],
 ) {
   const layouts: Entry['layouts'] = {};
@@ -113,7 +139,12 @@ function finalize(
     if (JSON.stringify(before.decor[id] ?? null) !== JSON.stringify(after.decor[id] ?? null))
       decors[id] = { before: before.decor[id] ?? null, after: after.decor[id] ?? null };
   }
-  if (!Object.keys(layouts).length && !Object.keys(decors).length && !ops.length) return;
+  const ex: Entry['extras'] = {};
+  for (const k of Object.keys(extras)) {
+    if (JSON.stringify(before.extras[k] ?? null) !== JSON.stringify(after.extras[k] ?? null))
+      ex[k] = { before: before.extras[k] ?? null, after: after.extras[k] ?? null };
+  }
+  if (!Object.keys(layouts).length && !Object.keys(decors).length && !Object.keys(ex).length && !ops.length) return;
 
   const top = undoStack[undoStack.length - 1];
   redoStack.length = 0;
@@ -121,9 +152,10 @@ function finalize(
     for (const [f, c] of Object.entries(layouts)) top.layouts[f] = { before: top.layouts[f]?.before ?? c.before, after: c.after };
     for (const [id, c] of Object.entries(decors))
       top.decors[id] = { before: top.decors[id] ? top.decors[id].before : c.before, after: c.after };
+    for (const [k, c] of Object.entries(ex)) top.extras[k] = { before: top.extras[k] ? top.extras[k].before : c.before, after: c.after };
     return;
   }
-  undoStack.push({ label, layouts, decors, ops, mergeKey });
+  undoStack.push({ label, layouts, decors, extras: ex, ops, mergeKey });
   if (undoStack.length > LIMIT) undoStack.shift();
 }
 
@@ -201,6 +233,7 @@ async function replay(e: Entry, dir: 'undo' | 'redo'): Promise<boolean> {
     batch(() => {
       clearSelection();
       a.apply(layouts, decors);
+      for (const [k, c] of Object.entries(e.extras)) extras[k]?.apply(pick(c));
       if (plan?.ok) {
         const moved = new Set(plan.steps.filter((s) => s.kind === 'move').map((s) => s.id));
         for (const [p, ch] of Object.entries(plan.children)) {

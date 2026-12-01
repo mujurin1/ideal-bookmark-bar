@@ -6,5 +6,6 @@
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
-  "permissions": ["bookmarks", "favicon", "storage"]
+  "permissions": ["bookmarks", "favicon", "storage", "search", "topSites"],
+  "host_permissions": ["https://www.google.com/*"]
 }

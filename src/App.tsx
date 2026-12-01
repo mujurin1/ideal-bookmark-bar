@@ -4,6 +4,7 @@ import { BookmarkBar } from './components/BookmarkBar';
 import { ContextMenus } from './components/ContextMenus';
 import { DragLayer } from './components/DragLayer';
 import { MenuStack } from './components/Flyout';
+import { NtpMain } from './components/NtpMain';
 import { GearIcon } from './components/Icons';
 import { Settings } from './components/Settings';
 import { applyThemeVars, bgState, setBgImageBlob, setBgImageUrl } from './lib/background';
@@ -139,6 +140,7 @@ export function App() {
     <div class="app">
       <Background />
       <BookmarkBar />
+      <NtpMain />
       <MenuStack />
       <ContextMenus />
       <DragLayer />

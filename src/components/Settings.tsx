@@ -16,6 +16,8 @@ import {
 } from '../lib/background';
 import { FONT_PRESETS, FONT_SIZES, fontState, resetFont, updateFont } from '../lib/font';
 import { exportJson, importJson } from '../lib/layout';
+import { favState, loadTopSites, unhideAll } from '../lib/favorites';
+import { ntpState, setSettingsTab, SETTINGS_TABS, updateFavSettings, updateLogo, updateSearch, type SettingsTab } from '../lib/ntp';
 import { setUi, toast } from '../lib/ui';
 
 const CUSTOM = '__custom__';
@@ -44,7 +46,10 @@ function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+const TAB_LABELS: Record<SettingsTab, string> = { look: '外観', view: '表示', data: 'データ' };
+
 export function Settings() {
+  const tab = () => ntpState.settingsTab;
   const s = () => bgState.settings;
   const [url, setUrl] = createSignal(bgState.settings.source === 'url' ? (bgState.settings.url ?? '') : '');
   const [themeMsg, setThemeMsg] = createSignal('');
@@ -91,13 +96,25 @@ export function Settings() {
 
   return (
     <aside class="settings">
-      <header>
-        <h2>設定</h2>
-        <button class="icon-btn" title="閉じる" onClick={() => setUi('settingsOpen', false)}>
-          ✕
-        </button>
-      </header>
+      <div class="settings-head">
+        <header>
+          <h2>設定</h2>
+          <button class="icon-btn" title="閉じる" onClick={() => setUi('settingsOpen', false)}>
+            ✕
+          </button>
+        </header>
+        <nav class="settings-tabs" role="tablist">
+          <For each={SETTINGS_TABS}>
+            {(t) => (
+              <button role="tab" classList={{ on: tab() === t }} aria-selected={tab() === t} onClick={() => setSettingsTab(t)}>
+                {TAB_LABELS[t]}
+              </button>
+            )}
+          </For>
+        </nav>
+      </div>
 
+      <Show when={tab() === 'look'}>
       {/* ---- テーマ ---- */}
       <section>
         <div class="sec-head">
@@ -278,6 +295,13 @@ export function Settings() {
         </div>
       </section>
 
+      </Show>
+
+      <Show when={tab() === 'view'}>
+        <ViewSettings />
+      </Show>
+
+      <Show when={tab() === 'data'}>
       {/* ---- レイアウトデータ ---- */}
       <section>
         <div class="sec-head">
@@ -303,6 +327,113 @@ export function Settings() {
           }}
         />
       </section>
+      </Show>
     </aside>
+  );
+}
+
+/** 表示タブ：検索バーとお気に入り */
+function ViewSettings() {
+  const sr = () => ntpState.search;
+  const fv = () => ntpState.fav;
+  const nums = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  return (
+    <>
+      <section>
+        <div class="sec-head">
+          <h3>今日のロゴ</h3>
+        </div>
+        <div class="srow">
+          <span class="slabel">表示</span>
+          <label class="inline">
+            <input type="checkbox" checked={ntpState.logo.show} onChange={(e) => updateLogo({ show: e.currentTarget.checked })} />
+            今日のロゴを表示する
+          </label>
+        </div>
+        <div class="srow">
+          <span class="slabel">ロゴが無い日</span>
+          <select
+            value={ntpState.logo.fallback}
+            onChange={(e) => updateLogo({ fallback: e.currentTarget.value as 'google' | 'none' })}
+          >
+            <option value="google">Google のロゴ</option>
+            <option value="none">何も表示しない</option>
+          </select>
+        </div>
+      </section>
+      <section>
+        <div class="sec-head">
+          <h3>検索バー</h3>
+        </div>
+        <div class="srow">
+          <span class="slabel">表示</span>
+          <label class="inline">
+            <input type="checkbox" checked={sr().show} onChange={(e) => updateSearch({ show: e.currentTarget.checked })} />
+            検索バーを表示する
+          </label>
+        </div>
+        <div class="srow">
+          <span class="slabel">位置</span>
+          <select value={sr().position} onChange={(e) => updateSearch({ position: e.currentTarget.value as 'center' | 'top' })}>
+            <option value="center">中央</option>
+            <option value="top">上</option>
+          </select>
+        </div>
+      </section>
+      <section>
+        <div class="sec-head">
+          <h3>お気に入り</h3>
+        </div>
+        <div class="srow">
+          <span class="slabel">表示</span>
+          <label class="inline">
+            <input type="checkbox" checked={fv().show} onChange={(e) => updateFavSettings({ show: e.currentTarget.checked })} />
+            お気に入りを表示する
+          </label>
+        </div>
+        <div class="srow">
+          <span class="slabel">中身</span>
+          <select
+            value={fv().source}
+            onChange={(e) => {
+              const v = e.currentTarget.value as 'top' | 'mine';
+              updateFavSettings({ source: v });
+              if (v === 'top') void loadTopSites();
+            }}
+          >
+            <option value="top">よく使うサイト</option>
+            <option value="mine">自分で登録</option>
+          </select>
+        </div>
+        <div class="srow">
+          <span class="slabel">件数</span>
+          <div class="sctrl">
+            <label class="inline">
+              最大
+              <select value={fv().max} onChange={(e) => updateFavSettings({ max: Number(e.currentTarget.value) })}>
+                <For each={nums(1, 30)}>{(n) => <option value={n}>{n}</option>}</For>
+              </select>
+            </label>
+            <label class="inline">
+              1 行に
+              <select value={fv().cols} onChange={(e) => updateFavSettings({ cols: Number(e.currentTarget.value) })}>
+                <For each={nums(1, 10)}>{(n) => <option value={n}>{n}</option>}</For>
+              </select>
+            </label>
+          </div>
+        </div>
+        <Show when={fv().source === 'top'}>
+          <div class="srow">
+            <span class="slabel" />
+            <div class="sctrl">
+              <button disabled={favState.hidden.length === 0} onClick={unhideAll}>
+                非表示にしたサイトを元に戻す（{favState.hidden.length} 件）
+              </button>
+            </div>
+          </div>
+        </Show>
+        <p class="hint">「自分で登録」のリストと非表示にしたサイトは、Chrome の同期で他の端末にも反映されます。</p>
+      </section>
+    </>
   );
 }

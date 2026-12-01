@@ -3,7 +3,10 @@ import { App } from './App';
 import { initBackground } from './lib/background';
 import { initBookmarks } from './lib/bookmarks';
 import { initFont } from './lib/font';
+import { initFavorites } from './lib/favorites';
 import { initLayout } from './lib/layout';
+import { initNtp } from './lib/ntp';
+import { initDoodle } from './lib/doodle';
 import './styles.css';
 
 async function boot() {
@@ -13,10 +16,12 @@ async function boot() {
     installMockChrome();
   }
 
-  const results = await Promise.allSettled([initBookmarks(), initLayout(), initFont()]);
+  const results = await Promise.allSettled([initBookmarks(), initLayout(), initFont(), initNtp(), initFavorites()]);
   results.forEach((r) => r.status === 'rejected' && console.error(r.reason));
   // 背景は描画をブロックしない
   initBackground().catch(console.error);
+  // 今日のロゴはキャッシュから出し、古ければ後ろで取得する
+  initDoodle().catch(console.error);
 
   render(() => <App />, document.getElementById('root')!);
 }

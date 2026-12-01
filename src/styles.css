@@ -848,7 +848,7 @@ button.danger {
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 120px);
   overflow-y: auto;
-  padding: 4px 18px 16px;
+  padding: 0 18px 16px;
   border-radius: 12px;
   background: #fff;
   color: #1f1f1f;
@@ -861,8 +861,10 @@ button.danger {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 0 6px;
+  padding: 14px 0 6px;
   background: #fff;
+  /* 上の余白を 0 にして header を上端に密着させ、スクロールした中身が header の上や裏から見えないようにする */
+  z-index: 1;
 }
 
 .settings h2 {
@@ -1024,4 +1026,209 @@ button.danger {
   background: #303030;
   color: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* ===== 設定のタブ（header と一緒に sticky） ===== */
+.settings-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fff;
+}
+
+.settings .settings-head header {
+  position: static;
+}
+
+.settings-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #e3e3e3;
+}
+
+.settings .settings-tabs button {
+  margin-bottom: -1px;
+  padding: 6px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: #fff;
+  color: #5f6368;
+}
+
+.settings .settings-tabs button:hover {
+  background: #f8f9fa;
+}
+
+.settings .settings-tabs button.on {
+  border-bottom-color: var(--edit);
+  color: var(--edit);
+  font-weight: 600;
+}
+
+/* ===== 検索バーとお気に入り ===== */
+:root {
+  /* テーマの ntp_section の色を白に混ぜた不透明色（ClearType のため半透明にしない） */
+  --search-bg: color-mix(in srgb, var(--theme-ntp-section-rgb, #fff) 12%, #fff);
+  --tile-icon-bg: color-mix(in srgb, var(--theme-ntp-section-rgb, #e8eaed) 35%, #fff);
+  --tile-hover: color-mix(in srgb, var(--page-bg), #000 6%);
+}
+
+.ntp-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  /* 中央：縦中央より少し上 */
+  padding: max(48px, calc(50vh - 34px - 170px)) 16px 0;
+}
+
+.ntp-main.top {
+  padding-top: 56px;
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(584px, calc(100vw - 32px));
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 23px;
+  background: var(--search-bg);
+  color: #5f6368;
+  box-shadow: 0 1px 6px rgba(32, 33, 36, 0.28);
+}
+
+.search-box:focus-within {
+  box-shadow: 0 1px 6px rgba(32, 33, 36, 0.28), 0 0 0 2px var(--edit);
+}
+
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #1f1f1f;
+  font: inherit;
+  font-size: calc(var(--panel-font-size, 12px) + 4px);
+}
+
+.favorites {
+  --fav-tile-w: 112px;
+  display: grid;
+  justify-content: center;
+  gap: 4px;
+}
+
+.fav-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: var(--fav-tile-w);
+  height: 112px;
+  padding: 16px 8px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--page-text);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.fav-tile:hover {
+  background: var(--tile-hover);
+}
+
+.fav-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--tile-icon-bg);
+}
+
+.fav-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fav-add .fav-icon {
+  color: #5f6368;
+  font-size: 22px;
+}
+
+.fav-tile.ctx-target {
+  background: var(--tile-hover);
+  box-shadow: inset 0 0 0 1px var(--edit);
+}
+
+.fav-tile.drag-source {
+  outline: 1px dashed #8ab4f8;
+  outline-offset: -1px;
+}
+
+.fav-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-sub);
+}
+
+.fav-editor form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.popover .error {
+  margin: -4px 0 0;
+  color: #b3261e;
+  font-size: 12px;
+}
+
+.popover .pop-actions button.primary:not(.swatch) {
+  border-color: var(--edit);
+  background: var(--edit);
+  color: #fff;
+}
+
+.popover .pop-actions button.primary:not(.swatch):hover {
+  background: #1765cc;
+}
+
+/* ===== 今日の Google ロゴ（Doodle） ===== */
+.ntp-logo {
+  display: block;
+  flex: 0 0 auto;
+  line-height: 0;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+/* Doodle は角丸の枠に入れる（白、テーマがあればテーマの色を混ぜた不透明色） */
+.ntp-logo.doodle {
+  background: color-mix(in srgb, var(--theme-ntp-section-rgb, #fff) 12%, #fff);
+}
+
+.ntp-logo img {
+  display: block;
+  max-width: min(500px, calc(100vw - 32px));
+  height: auto;
+}
+
+/* ロゴがある分、中央の位置を少し上げる */
+.ntp-main:has(.ntp-logo):not(.top) {
+  padding-top: max(40px, calc(50vh - 34px - 300px));
 }

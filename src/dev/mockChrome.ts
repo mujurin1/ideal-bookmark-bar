@@ -146,45 +146,49 @@ export function installMockChrome() {
   }
 
   const onStorageChanged = event();
-  const read = (k: string): unknown => {
-    const v = localStorage.getItem(PREFIX + k);
-    return v === null ? undefined : JSON.parse(v);
-  };
+  const makeArea = (PREFIX: string, area: 'local' | 'sync') => {
+    const read = (k: string): unknown => {
+      const v = localStorage.getItem(PREFIX + k);
+      return v === null ? undefined : JSON.parse(v);
+    };
 
-  const storageLocal = {
-    async get(keys?: string | string[] | null) {
-      const list =
-        keys == null
-          ? Object.keys(localStorage)
-              .filter((k) => k.startsWith(PREFIX))
-              .map((k) => k.slice(PREFIX.length))
-          : Array.isArray(keys)
-            ? keys
-            : [keys];
-      const out: Record<string, unknown> = {};
-      for (const k of list) {
-        const v = read(k);
-        if (v !== undefined) out[k] = v;
-      }
-      return out;
-    },
-    async set(items: Record<string, unknown>) {
-      const changes: Record<string, { oldValue?: unknown; newValue?: unknown }> = {};
-      for (const [k, v] of Object.entries(items)) {
-        changes[k] = { oldValue: read(k), newValue: JSON.parse(JSON.stringify(v)) };
-        localStorage.setItem(PREFIX + k, JSON.stringify(v));
-      }
-      setTimeout(() => onStorageChanged.fire(changes, 'local'));
-    },
-    async remove(keys: string | string[]) {
-      const changes: Record<string, { oldValue?: unknown }> = {};
-      for (const k of Array.isArray(keys) ? keys : [keys]) {
-        changes[k] = { oldValue: read(k) };
-        localStorage.removeItem(PREFIX + k);
-      }
-      setTimeout(() => onStorageChanged.fire(changes, 'local'));
-    },
+    return {
+      async get(keys?: string | string[] | null) {
+        const list =
+          keys == null
+            ? Object.keys(localStorage)
+                .filter((k) => k.startsWith(PREFIX))
+                .map((k) => k.slice(PREFIX.length))
+            : Array.isArray(keys)
+              ? keys
+              : [keys];
+        const out: Record<string, unknown> = {};
+        for (const k of list) {
+          const v = read(k);
+          if (v !== undefined) out[k] = v;
+        }
+        return out;
+      },
+      async set(items: Record<string, unknown>) {
+        const changes: Record<string, { oldValue?: unknown; newValue?: unknown }> = {};
+        for (const [k, v] of Object.entries(items)) {
+          changes[k] = { oldValue: read(k), newValue: JSON.parse(JSON.stringify(v)) };
+          localStorage.setItem(PREFIX + k, JSON.stringify(v));
+        }
+        setTimeout(() => onStorageChanged.fire(changes, area));
+      },
+      async remove(keys: string | string[]) {
+        const changes: Record<string, { oldValue?: unknown }> = {};
+        for (const k of Array.isArray(keys) ? keys : [keys]) {
+          changes[k] = { oldValue: read(k) };
+          localStorage.removeItem(PREFIX + k);
+        }
+        setTimeout(() => onStorageChanged.fire(changes, area));
+      },
+    };
   };
+  const storageLocal = makeArea(PREFIX, 'local');
+  const storageSync = makeArea('mock-sync:', 'sync');
 
   // chrome.bookmarks.move と同じく、同じフォルダ内では「取り除く前の位置」で index を数える
   const moveNode = (id: string, dest: { parentId?: string; index?: number }) => {
@@ -231,7 +235,17 @@ export function installMockChrome() {
       onImportBegan: event(),
       onImportEnded: event(),
     },
-    storage: { local: storageLocal, onChanged: onStorageChanged },
+    storage: { local: storageLocal, sync: storageSync, onChanged: onStorageChanged },
+    topSites: {
+      get: async () => [
+        { url: 'https://www.youtube.com/', title: 'YouTube' },
+        { url: 'https://github.com/', title: 'GitHub' },
+        { url: 'https://mail.google.com/', title: 'Gmail' },
+        { url: 'https://zenn.dev/', title: 'Zenn' },
+        { url: 'https://qiita.com/', title: 'Qiita' },
+        { url: 'https://www.amazon.co.jp/', title: 'Amazon' },
+      ],
+    },
     tabs: {
       create: async ({ url }: { url: string }) => void window.open(url, '_blank'),
       update: async ({ url }: { url: string }) => void (location.href = url),
