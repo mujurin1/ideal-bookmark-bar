@@ -214,8 +214,7 @@ export const en = {
   'settings.favCopyNone': 'Nothing to add (all are already in your list, or there are no most visited sites)',
   'settings.favUnhide': 'Restore hidden sites ({n})',
   'settings.favSyncHint': 'Your shortcuts and hidden sites are synced to your other devices with Chrome sync.',
-  'settings.chromeNtp': "Chrome's New Tab",
-  'settings.chromeNtpOpen': "Open Chrome's original New Tab page",
+  'settings.chromeNtpOpen': "Chrome's New Tab",
 
   'settings.data': 'All data',
   'settings.backup': 'Backup',

@@ -200,8 +200,7 @@ export const ko: Messages = {
   'settings.favCopyNone': '추가할 사이트가 없습니다(모두 목록에 있거나 자주 방문한 사이트가 없음)',
   'settings.favUnhide': '숨긴 사이트 복원({n}개)',
   'settings.favSyncHint': '내 바로가기와 숨긴 사이트는 Chrome 동기화를 통해 다른 기기에도 반영됩니다.',
-  'settings.chromeNtp': 'Chrome 새 탭',
-  'settings.chromeNtpOpen': 'Chrome 기본 새 탭 열기',
+  'settings.chromeNtpOpen': 'Chrome 새 탭',
 
   'settings.data': '전체 데이터',
   'settings.backup': '백업',

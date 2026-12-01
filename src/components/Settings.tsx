@@ -17,6 +17,7 @@ import {
 } from '../lib/background';
 import { downloadBackup, importBackupFile } from '../lib/backup';
 import { resetCorner } from '../lib/corner';
+import { handleLinkAuxClick, handleLinkClick } from './linkHandlers';
 import { copyFromTopSites, favState, loadTopSites, unhideAll } from '../lib/favorites';
 import { FONT_PRESETS, FONT_SIZES, fontState, resetFont, updateFont } from '../lib/font';
 import { ntpState, setSettingsTab, SETTINGS_TABS, updateCornerSettings, updateFavSettings, updateLogo, updateSearch, type SettingsTab } from '../lib/ntp';
@@ -56,6 +57,15 @@ export function Settings() {
       <div class="settings-head">
         <header>
           <h2>{t('common.settings')}</h2>
+          {/* 設定ではなく別ページへの移動なので、タブの外（見出しの横）に置く。chrome:// はリンク遷移できないので linkHandlers で開く */}
+          <a
+            class="head-link"
+            href={CHROME_NTP}
+            onClick={(e) => handleLinkClick(e, CHROME_NTP)}
+            onAuxClick={(e) => handleLinkAuxClick(e, CHROME_NTP)}
+          >
+            {t('settings.chromeNtpOpen')} ↗
+          </a>
           <button class="icon-btn" title={t('common.close')} onClick={() => setUi('settingsOpen', false)}>
             ✕
           </button>
@@ -446,27 +456,12 @@ function ViewSettings() {
         </Show>
         <p class="hint">{t('settings.favSyncHint')}</p>
       </section>
-      <section>
-        <div class="sec-head">
-          <h3>{t('settings.chromeNtp')}</h3>
-        </div>
-        <div class="srow">
-          <span class="slabel" />
-          <div class="sctrl">
-            <button onClick={openChromeNtp}>{t('settings.chromeNtpOpen')}</button>
-          </div>
-        </div>
-      </section>
     </>
   );
 }
 
-/** Chrome 本来の新しいタブ（拡張で上書きしていても chrome://new-tab-page/ を直接開けば表示される） */
-function openChromeNtp() {
-  const url = 'chrome://new-tab-page/';
-  if (typeof chrome !== 'undefined' && chrome.tabs?.create) void chrome.tabs.create({ url });
-  else window.open(url, '_blank');
-}
+/** Chrome 本来の新しいタブ（拡張で上書きしていても、直接開けば表示される） */
+const CHROME_NTP = 'chrome://new-tab-page/';
 
 /** データタブ：全データの書き出し / 読み込み */
 function DataSettings() {

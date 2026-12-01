@@ -200,8 +200,7 @@ export const zh_CN: Messages = {
   'settings.favCopyNone': '没有可添加的网站（都已在列表中，或没有常去网站）',
   'settings.favUnhide': '恢复隐藏的网站（{n} 个）',
   'settings.favSyncHint': '“我的快捷方式”和隐藏的网站会通过 Chrome 同步到您的其他设备。',
-  'settings.chromeNtp': 'Chrome 新标签页',
-  'settings.chromeNtpOpen': '打开 Chrome 原本的新标签页',
+  'settings.chromeNtpOpen': 'Chrome 新标签页',
 
   'settings.data': '全部数据',
   'settings.backup': '备份',

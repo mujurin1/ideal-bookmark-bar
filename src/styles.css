@@ -883,6 +883,19 @@ button.danger {
   z-index: 1;
 }
 
+/* 見出しの横の小さなリンク（Chrome 本来の新しいタブ）。✕ の手前に寄せる */
+.settings .head-link {
+  margin-left: auto;
+  margin-right: 4px;
+  font-size: 12px;
+  color: var(--edit);
+  white-space: nowrap;
+}
+
+.settings .head-link:hover {
+  text-decoration: underline;
+}
+
 .settings h2 {
   margin: 0;
   font-size: 16px;
