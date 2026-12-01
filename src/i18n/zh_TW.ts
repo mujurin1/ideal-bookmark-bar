@@ -262,5 +262,8 @@ export const zh_TW: Messages = {
   'label.cornerOutOfGroup': '移出群組',
   'settings.corner': '右上角連結',
   'settings.cornerShow': '在右上角顯示連結',
+  'label.cornerReset': '重設右上角連結',
+  'settings.cornerReset': '重設',
+  'settings.cornerResetConfirm': '要將右上角的連結還原為預設值嗎？（可按 Ctrl+Z 復原）',
   'import.corner': '右上角連結（{n} 個）',
 };

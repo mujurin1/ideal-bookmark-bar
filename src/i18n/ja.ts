@@ -263,5 +263,8 @@ export const ja: Messages = {
   'label.cornerOutOfGroup': 'グループから出す',
   'settings.corner': '右上のリンク',
   'settings.cornerShow': '右上にリンクを表示する',
+  'label.cornerReset': '右上のリンクのリセット',
+  'settings.cornerReset': 'リセット',
+  'settings.cornerResetConfirm': '右上のリンクを最初の状態に戻しますか？（Ctrl+Z で元に戻せます）',
   'import.corner': '右上のリンク（{n} 件）',
 };

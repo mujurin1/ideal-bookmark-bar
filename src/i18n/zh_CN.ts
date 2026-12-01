@@ -262,5 +262,8 @@ export const zh_CN: Messages = {
   'label.cornerOutOfGroup': '移出分组',
   'settings.corner': '右上角链接',
   'settings.cornerShow': '在右上角显示链接',
+  'label.cornerReset': '重置右上角链接',
+  'settings.cornerReset': '重置',
+  'settings.cornerResetConfirm': '要将右上角的链接恢复为默认设置吗？（可按 Ctrl+Z 撤消）',
   'import.corner': '右上角链接（{n} 个）',
 };

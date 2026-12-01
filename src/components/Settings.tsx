@@ -16,6 +16,7 @@ import {
   type BgSize,
 } from '../lib/background';
 import { downloadBackup, importBackupFile } from '../lib/backup';
+import { resetCorner } from '../lib/corner';
 import { copyFromTopSites, favState, loadTopSites, unhideAll } from '../lib/favorites';
 import { FONT_PRESETS, FONT_SIZES, fontState, resetFont, updateFont } from '../lib/font';
 import { ntpState, setSettingsTab, SETTINGS_TABS, updateCornerSettings, updateFavSettings, updateLogo, updateSearch, type SettingsTab } from '../lib/ntp';
@@ -340,6 +341,14 @@ function ViewSettings() {
       <section>
         <div class="sec-head">
           <h3>{t('settings.corner')}</h3>
+          <button
+            class="link-btn"
+            onClick={() => {
+              if (confirm(t('settings.cornerResetConfirm'))) resetCorner();
+            }}
+          >
+            {t('settings.cornerReset')}
+          </button>
         </div>
         <div class="srow">
           <span class="slabel">{t('settings.show')}</span>

@@ -278,6 +278,9 @@ export const en = {
   'label.cornerOutOfGroup': 'Move out of group',
   'settings.corner': 'Top-right links',
   'settings.cornerShow': 'Show links at the top right',
+  'label.cornerReset': 'Reset top-right links',
+  'settings.cornerReset': 'Reset',
+  'settings.cornerResetConfirm': 'Reset the top-right links to the defaults? (You can undo with Ctrl+Z)',
   'import.corner': 'Top-right links ({n})',
 };
 

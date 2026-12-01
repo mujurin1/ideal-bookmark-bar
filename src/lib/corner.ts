@@ -174,6 +174,11 @@ export function moveCornerOutOfGroup(id: string) {
 
 // ---- 書き出し / 読み込み ----
 
+/** 最初の状態（Gmail・画像・Google アプリ。名前は今の言語）に戻す。Undo で戻せる */
+export function resetCorner() {
+  mutate('label.cornerReset', () => makeDefaults());
+}
+
 export const cornerForBackup = (): CornerItem[] => data();
 
 export async function replaceCorner(list: CornerItem[]) {

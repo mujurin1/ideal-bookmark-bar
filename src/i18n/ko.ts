@@ -262,5 +262,8 @@ export const ko: Messages = {
   'label.cornerOutOfGroup': '그룹에서 빼기',
   'settings.corner': '오른쪽 위 링크',
   'settings.cornerShow': '오른쪽 위에 링크 표시',
+  'label.cornerReset': '오른쪽 위 링크 초기화',
+  'settings.cornerReset': '초기화',
+  'settings.cornerResetConfirm': '오른쪽 위 링크를 기본값으로 되돌릴까요? (Ctrl+Z로 실행 취소할 수 있습니다)',
   'import.corner': '오른쪽 위 링크({n}개)',
 };
