@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Bookmarker NewTab",
+  "version": "0.1.0",
+  "description": "新しいタブにブックマークバーを再現し、フォルダパネルのレイアウトをカスタマイズします。",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "permissions": ["bookmarks", "favicon", "storage"]
+}
