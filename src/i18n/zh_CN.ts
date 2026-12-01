@@ -128,7 +128,7 @@ export const zh_CN: Messages = {
   'settings.themeImport': '导入',
   'settings.themeChoose': '选择文件夹…',
   'settings.themeImported': '已导入主题“{name}”',
-  'settings.themeWhere': '主题文件夹在哪里？',
+  'settings.themeWhere': '提示',
   'settings.themeWhere1': '请选择主题扩展程序的文件夹（包含 manifest.json 的文件夹或其上一级）。通常位于：',
   'settings.themeWhereVersion': '版本',
   'settings.themeWhere2': 'Chrome 会询问“要上传文件吗？”，但文件不会发送到任何地方，只在扩展程序内读取。',

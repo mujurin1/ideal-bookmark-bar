@@ -128,7 +128,7 @@ export const zh_TW: Messages = {
   'settings.themeImport': '匯入',
   'settings.themeChoose': '選擇資料夾…',
   'settings.themeImported': '已匯入主題「{name}」',
-  'settings.themeWhere': '主題資料夾在哪裡？',
+  'settings.themeWhere': '提示',
   'settings.themeWhere1': '請選擇主題擴充功能的資料夾（含有 manifest.json 的資料夾或其上一層）。通常位於：',
   'settings.themeWhereVersion': '版本',
   'settings.themeWhere2': 'Chrome 會詢問「要上傳檔案嗎？」，但檔案不會傳送到任何地方，只會在擴充功能內讀取。',
