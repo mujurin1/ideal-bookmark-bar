@@ -7,6 +7,7 @@
     "dev": "vite build --watch",
     "build": "tsc --noEmit && vite build",
     "serve": "vite",
+    "screenshots": "bun scripts/screenshots.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
     "test": "bun tests/repair.test.ts && bun tests/ops.test.ts && bun tests/range.test.ts && bun tests/rangeDrop.test.ts && bun tests/undo.test.ts && bun tests/favorites.test.ts && bun tests/doodle.test.ts && bun tests/i18n.test.ts && bun tests/backup.test.ts"
   },
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@types/chrome": "^0.3.9",
     "@types/node": "^26.6.11",
+    "playwright": "^1.65.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vite-plugin-solid": "^2.11.17"

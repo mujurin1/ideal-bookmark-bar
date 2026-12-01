@@ -1,0 +1,538 @@
+// Chrome ウェブストア用の画像を自動で撮る（bun run screenshots [ja en zh_CN zh_TW ko] [--skip-build]）
+//
+// - 公式の規格（https://developer.chrome.com/docs/webstore/images）:
+//   スクリーンショット 1280×800（または 640×400。最大 5 枚、角は四角でフチなし）、
+//   小さいプロモーションタイル 440×280、マーキープロモーションタイル 1400×560、
+//   ストアのアイコン 128×128（絵は 96×96 ＋各辺 16px の透明な余白）
+// - dist を --load-extension した Chromium（毎回新しい一時プロファイル）で、デモデータを入れて撮る
+// - 背景画像はこのスクリプトで SVG から自作する（外部の画像やテーマは使わない）
+// - 出力: store/screenshots/<lang>/{1-panel,2-context-menu,3-range-drag,4-search-shortcuts,5-settings}.png,
+//         promo-small-440x280.png, promo-marquee-1400x560.png
+//   アイコン: public/icons/icon{16,32,48,128}.png（manifest の icons）
+// - --theme <Chrome テーマのフォルダ>（または環境変数 IBB_THEME）で、そのテーマの背景と色で撮る。
+//   テーマのファイルは読むだけで、リポジトリにはコピーしない
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { chromium, type BrowserContext, type Page } from 'playwright';
+import { toSyncItems } from '../src/lib/favPure.ts';
+
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const DIST = join(ROOT, 'dist');
+const OUT = join(ROOT, 'store', 'screenshots');
+const WORK = join(ROOT, 'store', '.tmp');
+
+const ALL_LANGS = ['ja', 'en', 'zh_CN', 'zh_TW', 'ko'] as const;
+type Lang = (typeof ALL_LANGS)[number];
+const BCP: Record<Lang, string> = { ja: 'ja', en: 'en-US', zh_CN: 'zh-CN', zh_TW: 'zh-TW', ko: 'ko' };
+const CJK_FONT: Record<Lang, string> = {
+  ja: "'Yu Gothic UI'",
+  en: 'system-ui',
+  zh_CN: "'Microsoft YaHei UI'",
+  zh_TW: "'Microsoft JhengHei UI'",
+  ko: "'Malgun Gothic'",
+};
+
+// ---------------------------------------------------------------------------------------------
+// デモデータ（サイト名はブランド名のまま、フォルダ名と見出しを言語ごとに）
+// ---------------------------------------------------------------------------------------------
+
+interface Names {
+  work: string;
+  dev: string;
+  videos: string;
+  news: string;
+  shopping: string;
+  archive: string;
+  other: string;
+  pinned: string;
+  cloud: string;
+  docs: string;
+  readLater: string;
+  copy: string;
+}
+
+const NAMES: Record<Lang, Names> = {
+  ja: { work: '仕事', dev: '開発ツール', videos: '動画', news: 'ニュース', shopping: '買い物', archive: 'アーカイブ', other: '旅行', pinned: 'よく使う', cloud: 'クラウド', docs: 'ドキュメント', readLater: 'あとで読む', copy: 'ブックマークバーを、思いどおりのレイアウトに' },
+  en: { work: 'Work', dev: 'Dev tools', videos: 'Videos', news: 'News', shopping: 'Shopping', archive: 'Archive', other: 'Travel', pinned: 'Daily', cloud: 'Cloud', docs: 'Docs', readLater: 'Read later', copy: 'Lay out your bookmarks bar the way you want' },
+  zh_CN: { work: '工作', dev: '开发工具', videos: '视频', news: '新闻', shopping: '购物', archive: '归档', other: '旅行', pinned: '常用', cloud: '云服务', docs: '文档', readLater: '稍后阅读', copy: '随心布局你的书签栏' },
+  zh_TW: { work: '工作', dev: '開發工具', videos: '影片', news: '新聞', shopping: '購物', archive: '封存', other: '旅遊', pinned: '常用', cloud: '雲端', docs: '文件', readLater: '稍後閱讀', copy: '隨心排列你的書籤列' },
+  ko: { work: '업무', dev: '개발 도구', videos: '동영상', news: '뉴스', shopping: '쇼핑', archive: '보관함', other: '여행', pinned: '자주 씀', cloud: '클라우드', docs: '문서', readLater: '나중에 읽기', copy: '북마크바를 원하는 대로 배치하세요' },
+};
+
+type Site = [title: string, url: string];
+const S = {
+  github: ['GitHub', 'https://github.com/'],
+  stackoverflow: ['Stack Overflow', 'https://stackoverflow.com/'],
+  mdn: ['MDN Web Docs', 'https://developer.mozilla.org/'],
+  gitlab: ['GitLab', 'https://gitlab.com/'],
+  aws: ['AWS', 'https://aws.amazon.com/'],
+  gcloud: ['Google Cloud', 'https://cloud.google.com/'],
+  azure: ['Azure', 'https://azure.microsoft.com/'],
+  cloudflare: ['Cloudflare', 'https://www.cloudflare.com/'],
+  vercel: ['Vercel', 'https://vercel.com/'],
+  netlify: ['Netlify', 'https://www.netlify.com/'],
+  ts: ['TypeScript', 'https://www.typescriptlang.org/'],
+  react: ['React', 'https://react.dev/'],
+  vue: ['Vue.js', 'https://vuejs.org/'],
+  python: ['Python', 'https://www.python.org/'],
+  rust: ['Rust', 'https://www.rust-lang.org/'],
+  go: ['Go', 'https://go.dev/'],
+  docker: ['Docker', 'https://www.docker.com/'],
+  k8s: ['Kubernetes', 'https://kubernetes.io/'],
+  nodejs: ['Node.js', 'https://nodejs.org/'],
+  deno: ['Deno', 'https://deno.com/'],
+  gmail: ['Gmail', 'https://mail.google.com/'],
+  calendar: ['Google Calendar', 'https://calendar.google.com/'],
+  drive: ['Google Drive', 'https://drive.google.com/'],
+  slack: ['Slack', 'https://slack.com/'],
+  notion: ['Notion', 'https://www.notion.so/'],
+  zoom: ['Zoom', 'https://zoom.us/'],
+  youtube: ['YouTube', 'https://www.youtube.com/'],
+  netflix: ['Netflix', 'https://www.netflix.com/'],
+  twitch: ['Twitch', 'https://www.twitch.tv/'],
+  vimeo: ['Vimeo', 'https://vimeo.com/'],
+  bbc: ['BBC News', 'https://www.bbc.com/news'],
+  reuters: ['Reuters', 'https://www.reuters.com/'],
+  hn: ['Hacker News', 'https://news.ycombinator.com/'],
+  amazon: ['Amazon', 'https://www.amazon.com/'],
+  ebay: ['eBay', 'https://www.ebay.com/'],
+  etsy: ['Etsy', 'https://www.etsy.com/'],
+  wikipedia: ['Wikipedia', 'https://www.wikipedia.org/'],
+  maps: ['Google Maps', 'https://www.google.com/maps'],
+  reddit: ['Reddit', 'https://www.reddit.com/'],
+  spotify: ['Spotify', 'https://open.spotify.com/'],
+  booking: ['Booking.com', 'https://www.booking.com/'],
+  airbnb: ['Airbnb', 'https://www.airbnb.com/'],
+  figma: ['Figma', 'https://www.figma.com/'],
+} satisfies Record<string, Site>;
+
+const ALL_URLS = [...new Set(Object.values(S).map((s) => s[1]))];
+
+// ---------------------------------------------------------------------------------------------
+// 画像の生成（背景・アイコン）
+// ---------------------------------------------------------------------------------------------
+
+/** 明るく落ち着いたトーンの背景（グラデーション＋ぼかした円と波）。権利の問題が無い自作画像 */
+function backgroundSvg(w: number, h: number): string {
+  const blobs = [
+    [0.12, 0.2, 0.22, '#9fd3ff', 0.55],
+    [0.82, 0.18, 0.18, '#ffd6e7', 0.6],
+    [0.7, 0.75, 0.28, '#c7f0e1', 0.6],
+    [0.25, 0.85, 0.2, '#ffe8b8', 0.55],
+    [0.5, 0.45, 0.14, '#e3d9ff', 0.45],
+    [0.93, 0.55, 0.1, '#b8e6ff', 0.5],
+  ] as const;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef5ff"/><stop offset="0.55" stop-color="#f7f3ff"/><stop offset="1" stop-color="#fff6ee"/>
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${Math.round(w * 0.035)}"/></filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${Math.round(w * 0.008)}"/></filter>
+  </defs>
+  <rect width="${w}" height="${h}" fill="url(#g)"/>
+  <g filter="url(#blur)">
+    ${blobs.map(([x, y, r, c, o]) => `<circle cx="${x * w}" cy="${y * h}" r="${r * w}" fill="${c}" opacity="${o}"/>`).join('\n    ')}
+  </g>
+  <g filter="url(#soft)" opacity="0.5">
+    <path d="M0 ${h * 0.78} C ${w * 0.2} ${h * 0.7}, ${w * 0.35} ${h * 0.9}, ${w * 0.55} ${h * 0.8} S ${w * 0.85} ${h * 0.68}, ${w} ${h * 0.76} L ${w} ${h} L 0 ${h} Z" fill="#dbeafe"/>
+    <path d="M0 ${h * 0.88} C ${w * 0.25} ${h * 0.8}, ${w * 0.45} ${h * 0.98}, ${w * 0.7} ${h * 0.88} S ${w * 0.9} ${h * 0.84}, ${w} ${h * 0.9} L ${w} ${h} L 0 ${h} Z" fill="#fde7d6"/>
+  </g>
+  <g opacity="0.35">
+    ${Array.from({ length: 14 }, (_, i) => {
+      const x = ((i * 137) % 100) / 100;
+      const y = ((i * 61) % 100) / 100;
+      const r = 6 + ((i * 7) % 18);
+      return `<circle cx="${x * w}" cy="${y * h * 0.7}" r="${r}" fill="#ffffff"/>`;
+    }).join('')}
+  </g>
+</svg>`;
+}
+
+/** アイコン（ブックマークバー＋グリッド）。pad は透明な余白（px） */
+function iconSvg(size: number, pad: number): string {
+  // 絵は 96×96 の座標（x,y = 16..112）で描き、viewBox で余白を調整する
+  const p = (pad * 96) / (size - pad * 2);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${16 - p} ${16 - p} ${96 + p * 2} ${96 + p * 2}">
+  <rect x="16" y="16" width="96" height="96" rx="22" fill="#1a73e8"/>
+  <rect x="28" y="29" width="72" height="13" rx="6.5" fill="#ffffff"/>
+  <rect x="28" y="51" width="33" height="22" rx="6" fill="#d2e3fc"/>
+  <rect x="67" y="51" width="33" height="22" rx="6" fill="#fbbc04"/>
+  <rect x="28" y="79" width="33" height="22" rx="6" fill="#d2e3fc"/>
+  <rect x="67" y="79" width="33" height="22" rx="6" fill="#d2e3fc"/>
+</svg>`;
+}
+
+async function renderSvgs() {
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ deviceScaleFactor: 1 });
+  const render = async (svg: string, w: number, h: number, file: string, transparent: boolean) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.setContent(`<html><body style="margin:0;background:transparent">${svg}</body></html>`);
+    writeFileSync(file, await page.screenshot({ clip: { x: 0, y: 0, width: w, height: h }, omitBackground: transparent }));
+  };
+  mkdirSync(join(ROOT, 'public', 'icons'), { recursive: true });
+  for (const [size, pad] of [[16, 1], [32, 2], [48, 3], [128, 16]] as const) {
+    await render(iconSvg(size, pad), size, size, join(ROOT, 'public', 'icons', `icon${size}.png`), true);
+  }
+  await render(backgroundSvg(1920, 1080), 1920, 1080, join(WORK, 'background.png'), false);
+  await browser.close();
+}
+
+// ---------------------------------------------------------------------------------------------
+// 拡張を読み込んだ Chromium
+// ---------------------------------------------------------------------------------------------
+
+async function launch(profile: string, lang: Lang): Promise<BrowserContext> {
+  return chromium.launchPersistentContext(profile, {
+    headless: true,
+    channel: 'chromium',
+    locale: BCP[lang],
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 1,
+    args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`, `--lang=${BCP[lang]}`],
+  });
+}
+
+/** ファビコンを出すため、一度ページを開いて Chrome のファビコンのキャッシュに入れる */
+async function warmFavicons(profile: string) {
+  const ctx = await launch(profile, 'en');
+  const queue = [...ALL_URLS];
+  const worker = async () => {
+    const page = await ctx.newPage();
+    for (let url = queue.shift(); url; url = queue.shift()) {
+      await page.goto(url, { waitUntil: 'load', timeout: 25000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+    }
+    await page.close();
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  await ctx.close();
+}
+
+interface Backdrop {
+  /** 自作の背景画像 */
+  image: string;
+  /** Chrome テーマのフォルダ（--theme / IBB_THEME）。指定があればこちらを使う */
+  themeDir?: string;
+}
+
+async function setupDemo(page: Page, lang: Lang, bg: Backdrop) {
+  const n = NAMES[lang];
+  // 前の言語のデータを消す
+  await page.evaluate(async () => {
+    for (const root of ['1', '2']) for (const c of await chrome.bookmarks.getChildren(root)) await chrome.bookmarks.removeTree(c.id);
+    await chrome.storage.local.clear();
+    await chrome.storage.sync.clear();
+  });
+  const ids = await page.evaluate(
+    async ({ n, S }) => {
+      const mk = async (parentId: string, title: string, url?: string) =>
+        (await chrome.bookmarks.create(url ? { parentId, title, url } : { parentId, title })).id;
+      const folder = async (parentId: string, title: string, sites: [string, string][]) => {
+        const id = await mk(parentId, title);
+        for (const [t, u] of sites) await mk(id, t, u);
+        return id;
+      };
+      const out: Record<string, string> = {};
+      out.work = await folder('1', n.work, [S.gmail, S.calendar, S.drive, S.slack, S.notion, S.zoom, S.figma]);
+      // ショーケースのフォルダ：アイコン列（見出し）→ グリッド（見出し）→ 2 列のリスト（見出し）→ サブフォルダ
+      const dev = await mk('1', n.dev);
+      out.dev = dev;
+      for (const k of ['github', 'stackoverflow', 'mdn', 'gitlab', 'nodejs', 'deno'] as const) out[k] = await mk(dev, S[k][0], S[k][1]);
+      for (const k of ['aws', 'gcloud', 'azure', 'cloudflare', 'vercel', 'netlify'] as const) out[k] = await mk(dev, S[k][0], S[k][1]);
+      for (const k of ['ts', 'react', 'vue', 'python', 'rust', 'go', 'docker', 'k8s'] as const) out[k] = await mk(dev, S[k][0], S[k][1]);
+      out.archive = await folder(dev, n.archive, [S.hn, S.reddit, S.wikipedia, S.mdn]);
+      out.videos = await folder('1', n.videos, [S.youtube, S.netflix, S.twitch, S.vimeo, S.spotify]);
+      out.news = await folder('1', n.news, [S.bbc, S.reuters, S.hn, S.reddit]);
+      out.shopping = await folder('1', n.shopping, [S.amazon, S.ebay, S.etsy]);
+      out.travel = await folder('1', n.other, [S.maps, S.booking, S.airbnb]);
+      await mk('1', S.wikipedia[0], S.wikipedia[1]);
+      await mk('1', S.youtube[0], S.youtube[1]);
+      await mk('2', n.readLater, S.hn[1]);
+      await mk('2', S.reddit[0], S.reddit[1]);
+      return out;
+    },
+    { n, S },
+  );
+
+  const favorites = toSyncItems({
+    items: [S.youtube, S.gmail, S.github, S.wikipedia, S.amazon, S.netflix, S.reddit, S.spotify, S.maps, S.notion].map(([title, url], i) => ({
+      id: `demo${i}`,
+      title,
+      url,
+    })),
+    hidden: [],
+  }).items;
+
+  await page.evaluate(
+    async ({ ids, n, lang, favorites }) => {
+      await chrome.storage.local.set({
+        lang,
+        layout: {
+          [ids.dev]: {
+            width: 560,
+            snapshot: [],
+            breaks: [
+              { anchor: ids.github, mode: 'iconRow', title: n.pinned },
+              { anchor: ids.aws, mode: 'grid', title: n.cloud },
+              { anchor: ids.ts, mode: 'list', columns: 2, title: n.docs },
+            ],
+          },
+        },
+        decor: { [ids.python]: { bg: 'blue' }, [ids.docker]: { bg: 'green' }, [ids.aws]: { bg: 'orange' }, [ids.k8s]: { bg: 'purple' } },
+        ntp: {
+          search: { show: true, position: 'center' },
+          fav: { show: true, source: 'mine', max: 10, cols: 5 },
+          // 他者の作品（Doodle）や外部の画像を写さないよう、ロゴは出さない
+          logo: { show: false, fallback: 'none' },
+          settingsTab: 'look',
+        },
+      });
+      await chrome.storage.sync.set(favorites);
+    },
+    { ids, n, lang, favorites },
+  );
+
+  // 背景：テーマのフォルダが指定されていれば、拡張の「テーマから取り込む」と同じ入力から読み込む（読むだけ）。
+  // 無ければ自作の背景画像を設定する
+  await page.reload();
+  await page.waitForSelector('.bar-item');
+  await page.click('.fab-btn');
+  if (bg.themeDir) await page.setInputFiles('.settings input[type=file]:not([accept])', bg.themeDir);
+  else await page.setInputFiles('.settings input[type=file][accept="image/*"]', bg.image);
+  await page.waitForTimeout(800);
+  // お知らせを消すため読み込み直す
+  await page.reload();
+  await page.waitForSelector('.bar-item');
+  await page.waitForTimeout(800);
+  return ids;
+}
+
+/** ファビコンの画像がすべて読み込まれるのを待つ（グローブのままのものは報告する） */
+async function waitImages(page: Page) {
+  await page
+    .waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 10000 })
+    .catch(() => {});
+  await page.waitForTimeout(400);
+}
+
+const settle = (page: Page) => page.waitForTimeout(450); // メニューの表示・ホバーの反映を待つ
+
+async function shoot(page: Page, file: string) {
+  await page.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 5000 }).catch(() => {});
+  await waitImages(page);
+  writeFileSync(file, await page.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 800 } }));
+}
+
+const item = (page: Page, title: string) =>
+  page.locator('.popup .item-wrap').filter({ has: page.locator(`.item[title^="${title}"], .item:has(.item-label:text-is("${title}"))`) }).first();
+
+async function center(page: Page, title: string) {
+  const b = (await item(page, title).boundingBox())!;
+  return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), b };
+}
+
+async function shootLanguage(profile: string, lang: Lang, bg: Backdrop) {
+  const dir = join(OUT, lang);
+  mkdirSync(dir, { recursive: true });
+  const ctx = await launch(profile, lang);
+  try {
+    return await shootScenes(ctx, lang, bg, dir);
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function shootScenes(ctx: BrowserContext, lang: Lang, bg: Backdrop, dir: string) {
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto('chrome://newtab/');
+  await page.waitForSelector('#root');
+  await page.waitForTimeout(800);
+  await setupDemo(page, lang, bg);
+  const n = NAMES[lang];
+  const openDev = async () => {
+    await page.locator('.bar-folder', { hasText: n.dev }).first().click();
+    await page.waitForSelector('.popup.panel');
+    await settle(page);
+  };
+  const closeAll = async () => {
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Escape');
+    await page.mouse.click(40, 700); // 何も無いところ（右下は設定ボタンなので避ける）
+    await page.mouse.move(1270, 640);
+    await settle(page);
+  };
+
+  // 1. フォルダのパネル＋サブフォルダのフライアウト
+  await openDev();
+  await item(page, n.archive).hover();
+  await page.waitForSelector('.popup.flyout');
+  await settle(page);
+  await shoot(page, join(dir, '1-panel.png'));
+
+  // 2. 右クリックメニュー（表示の切り替えと色の丸）
+  await closeAll();
+  await openDev();
+  {
+    const c = await center(page, 'Vercel');
+    await page.mouse.move(c.x, c.y);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.up({ button: 'right' });
+    await page.waitForSelector('.ctx-menu');
+    await page.locator('.ctx-menu .ctx-swatch').nth(5).hover();
+    await settle(page);
+  }
+  await shoot(page, join(dir, '2-context-menu.png'));
+
+  // 3. 範囲選択してドラッグしている途中（挿入線と「N 件」）
+  await closeAll();
+  await openDev();
+  {
+    const a = await center(page, 'React');
+    const b = await center(page, 'Python');
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(b.x, b.y, { steps: 6 });
+    await page.mouse.up({ button: 'right' });
+    await page.waitForSelector('.ctx-menu');
+    await page.keyboard.press('Escape'); // メニューを閉じても選択は残る
+    await settle(page);
+    const from = await center(page, 'Vue.js');
+    const to = await center(page, 'Azure');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.b.x + 4, to.y, { steps: 12 });
+    await page.mouse.move(to.b.x + 3, to.y + 2, { steps: 2 });
+    await settle(page);
+  }
+  await shoot(page, join(dir, '3-range-drag.png'));
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+
+  // 4. 検索バーとお気に入り（パネルは閉じる）
+  await closeAll();
+  await page.locator('.favorites a.fav-tile').nth(2).hover();
+  await settle(page);
+  await shoot(page, join(dir, '4-search-shortcuts.png'));
+
+  // 5. 設定（外観タブ。言語の選択が見える）
+  await closeAll();
+  await page.click('.fab-btn');
+  await page.waitForSelector('.settings');
+  await settle(page);
+  await shoot(page, join(dir, '5-settings.png'));
+
+  if (errors.length) console.warn(`[${lang}] console errors:`, errors);
+  return dir;
+}
+
+// ---------------------------------------------------------------------------------------------
+// プロモーションタイル
+// ---------------------------------------------------------------------------------------------
+
+async function promoTiles(langs: Lang[], bgFile: string) {
+  // タイルの背景は自作の背景画像（テーマの画像はスクリーンショットの中にだけ写す）
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ deviceScaleFactor: 1 });
+  const bg = `data:image/png;base64,${readFileSync(bgFile).toString('base64')}`;
+  for (const lang of langs) {
+    const dir = join(OUT, lang);
+    const appName = (JSON.parse(readFileSync(join(ROOT, 'public', '_locales', lang, 'messages.json'), 'utf-8')) as {
+      appName: { message: string };
+    }).appName.message;
+    const shot = `data:image/png;base64,${readFileSync(join(dir, '1-panel.png')).toString('base64')}`;
+    const icon = `data:image/png;base64,${readFileSync(join(ROOT, 'public', 'icons', 'icon128.png')).toString('base64')}`;
+    const font = `'Segoe UI', ${CJK_FONT[lang]}, sans-serif`;
+    const copy = NAMES[lang].copy;
+    const tile = (w: number, h: number, body: string) =>
+      `<html lang="${BCP[lang]}"><body style="margin:0;width:${w}px;height:${h}px;overflow:hidden;font-family:${font};
+        background:url(${bg}) center/cover;color:#1f2937">${body}</body></html>`;
+    const shotFrame = (style: string, crop: string) =>
+      `<div style="position:absolute;${style};border-radius:14px;overflow:hidden;box-shadow:0 12px 40px rgba(30,41,59,.22),0 2px 6px rgba(30,41,59,.12);
+        background:url(${shot}) ${crop};"></div>`;
+
+    // 小さいプロモーションタイル 440×280：アイコン＋名前＋コピー、下にパネルの一部
+    await page.setViewportSize({ width: 440, height: 280 });
+    await page.setContent(
+      tile(
+        440,
+        280,
+        `<div style="position:absolute;left:24px;top:22px;right:24px;display:flex;align-items:center;gap:12px">
+          <img src="${icon}" width="52" height="52" style="margin:-6px">
+          <div style="font-size:${appName.length > 14 ? 22 : 26}px;font-weight:700;line-height:1.15">${appName}</div>
+        </div>
+        <div style="position:absolute;left:26px;right:24px;top:82px;font-size:15px;line-height:1.35;color:#374151">${copy}</div>
+        ${shotFrame('left:26px;right:-60px;top:120px;height:200px', '0 0 / 760px 475px no-repeat')}`,
+      ),
+    );
+    await page.waitForTimeout(200);
+    writeFileSync(join(dir, 'promo-small-440x280.png'), await page.screenshot({ clip: { x: 0, y: 0, width: 440, height: 280 } }));
+
+    // マーキープロモーションタイル 1400×560：左に名前とコピー、右に画面
+    await page.setViewportSize({ width: 1400, height: 560 });
+    await page.setContent(
+      tile(
+        1400,
+        560,
+        `<div style="position:absolute;left:72px;top:0;bottom:0;width:470px;display:flex;flex-direction:column;justify-content:center;gap:22px">
+          <img src="${icon}" width="112" height="112" style="margin:-16px">
+          <div style="font-size:${appName.length > 14 ? 44 : 52}px;font-weight:700;line-height:1.1">${appName}</div>
+          <div style="font-size:23px;line-height:1.4;color:#374151">${copy}</div>
+        </div>
+        ${shotFrame('left:590px;top:56px;width:760px;height:475px', '0 0 / 760px 475px no-repeat')}`,
+      ),
+    );
+    await page.waitForTimeout(200);
+    writeFileSync(join(dir, 'promo-marquee-1400x560.png'), await page.screenshot({ clip: { x: 0, y: 0, width: 1400, height: 560 } }));
+  }
+  await browser.close();
+}
+
+// ---------------------------------------------------------------------------------------------
+
+async function main() {
+  const args = process.argv.slice(2);
+  const langs = (args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--theme') as Lang[]).filter((l) => ALL_LANGS.includes(l));
+  const targets: Lang[] = langs.length ? langs : [...ALL_LANGS];
+  const ti = args.indexOf('--theme');
+  const themeDir = (ti >= 0 ? args[ti + 1] : undefined) ?? process.env.IBB_THEME ?? undefined;
+  mkdirSync(WORK, { recursive: true });
+  mkdirSync(OUT, { recursive: true });
+
+  console.log('• icons と背景画像を生成');
+  await renderSvgs();
+  if (!args.includes('--skip-build')) {
+    console.log('• bun run build');
+    const r = spawnSync('bun', ['run', 'build'], { cwd: ROOT, stdio: 'inherit', shell: true });
+    if (r.status !== 0) throw new Error('build failed');
+  }
+
+  const profile = mkdtempSync(join(tmpdir(), 'ibb-shots-'));
+  try {
+    console.log('• ファビコンのキャッシュ（サイトを開く）');
+    await warmFavicons(profile);
+    const bgFile = join(WORK, 'background.png');
+    if (themeDir) console.log(`• テーマ: ${themeDir}`);
+    for (const lang of targets) {
+      console.log(`• ${lang}: スクリーンショット`);
+      await shootLanguage(profile, lang, { image: bgFile, themeDir });
+    }
+    console.log('• プロモーションタイル');
+    await promoTiles(targets, bgFile);
+  } finally {
+    try {
+      rmSync(profile, { recursive: true, force: true });
+    } catch {
+      // Chromium が閉じきる前だと消せないことがある（一時フォルダなので残っても害はない）
+    }
+  }
+  console.log(`done → ${OUT}`);
+}
+
+await main();

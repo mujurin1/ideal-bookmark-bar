@@ -115,3 +115,26 @@ src/components/              画面の部品
 src/dev/mockChrome.ts        dev サーバ用 chrome.* モック（本番ビルドには含まれない）
 tests/                       純粋関数のテスト（fixtures/ に Doodle の実際の応答）
 ```
+
+## ストア用の画像（スクリーンショット・プロモーションタイル・アイコン）
+
+```sh
+bun run screenshots                       # 全言語（ja en zh_CN zh_TW ko）
+bun run screenshots ja en                 # 言語を絞る
+bun run screenshots --skip-build          # ビルドを省く
+bun run screenshots --theme "<Chrome テーマのフォルダ>"   # そのテーマの背景と色で撮る（環境変数 IBB_THEME でも可）
+```
+
+- 初回は Playwright のブラウザが必要: `bunx playwright install chromium`
+- 出力: `store/screenshots/<lang>/`
+  - `1-panel.png` / `2-context-menu.png` / `3-range-drag.png` / `4-search-shortcuts.png` / `5-settings.png`（1280×800）
+  - `promo-small-440x280.png`、`promo-marquee-1400x560.png`
+  - `store/` は生成物（テーマの画像が写る）なので .gitignore 済み。コミットしない
+- アイコン: `public/icons/icon{16,32,48,128}.png` も同じスクリプトが SVG から書き出す（manifest の `icons`。128 は絵 96×96 ＋余白 16px）
+- 仕組み: dist を `--load-extension` した Chromium（一時プロファイル）で、`chrome.bookmarks.create` と storage にデモデータを入れて撮る。
+  ファビコンを出すため、最初にデモのサイトを一度開いてキャッシュさせる（ネットワークが必要）。
+  今日のロゴは写さない（他者の作品の Doodle を写さないため）。
+- 背景: `--theme` が無ければ、スクリプトが SVG で自作した背景画像（`store/.tmp/background.png`）を使う。
+  `--theme` を使う場合、テーマのファイルは読むだけで、リポジトリにはコピーしない。謝辞は [STORE.md](STORE.md)。
+- 公式の規格: <https://developer.chrome.com/docs/webstore/images>
+  （スクリーンショット 1280×800 または 640×400・最大 5 枚・角は四角でフチなし、小さいタイル 440×280、マーキー 1400×560、アイコン 128×128）
