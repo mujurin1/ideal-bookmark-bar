@@ -65,6 +65,7 @@ function makeDefaults(): CornerItem[] {
   return defaultCorner(
     {
       gmail: t('corner.gmail'),
+      calendar: t('corner.app.calendar'),
       images: t('corner.images'),
       apps: t('corner.apps'),
       apps_items: GOOGLE_APPS.map(([key, url]) => [t(key as MessageKey), url] as [string, string]),

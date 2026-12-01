@@ -148,12 +148,14 @@ export function moveOutOfGroup(list: readonly CornerItem[], id: string): CornerI
 /** 既定値（初回のみ）。名前は呼び出し側で翻訳して渡す */
 export function defaultCorner(names: {
   gmail: string;
+  calendar: string;
   images: string;
   apps: string;
   apps_items: [title: string, url: string][];
 }, newId: () => string): CornerItem[] {
   return [
     { id: newId(), kind: 'link', title: names.gmail, url: 'https://mail.google.com/mail/', display: 'text' },
+    { id: newId(), kind: 'link', title: names.calendar, url: 'https://calendar.google.com/', display: 'text' },
     { id: newId(), kind: 'link', title: names.images, url: 'https://www.google.com/imghp', display: 'text' },
     {
       id: newId(),
@@ -164,16 +166,14 @@ export function defaultCorner(names: {
   ];
 }
 
-/** 既定の「Google アプリ」の中身（翻訳キーと公開 URL） */
+/** 既定の「Google アプリ」の中身（翻訳キーと公開 URL）。右上に直接出す Gmail・カレンダーは重複するので入れない */
 export const GOOGLE_APPS = [
   ['corner.app.account', 'https://myaccount.google.com/'],
   ['corner.app.search', 'https://www.google.com/'],
   ['corner.app.maps', 'https://www.google.com/maps'],
   ['corner.app.youtube', 'https://www.youtube.com/'],
   ['corner.app.news', 'https://news.google.com/'],
-  ['corner.app.gmail', 'https://mail.google.com/mail/'],
   ['corner.app.drive', 'https://drive.google.com/'],
-  ['corner.app.calendar', 'https://calendar.google.com/'],
   ['corner.app.translate', 'https://translate.google.com/'],
   ['corner.app.photos', 'https://photos.google.com/'],
   ['corner.app.sheets', 'https://docs.google.com/spreadsheets/'],
