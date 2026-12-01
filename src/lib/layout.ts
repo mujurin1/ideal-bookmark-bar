@@ -13,6 +13,9 @@ import {
 } from './repair';
 import { mergeBlock, planDrop, planRangeDrop, setBlockMode, setItemMode, setRangeMode, sortBreaks, splitAt, type DropPlan } from './ops';
 import { setUi } from './ui';
+import { abortRecord, addOps, beginRecord, commitRecord, record, registerLayoutAccess, type BmOp } from './history';
+
+const MODE_NAMES: Record<BlockMode, string> = { list: 'リスト', grid: 'グリッド', iconRow: 'アイコン' };
 import type { BlockMode } from './repair';
 
 export type { Break, BlockMode, Decor, DecorColor, FolderLayout } from './repair';
@@ -90,6 +93,27 @@ export function repairFolder(folderId: string, children: readonly string[]) {
   scheduleSave('layout');
 }
 
+// 元に戻す / やり直す用のレイアウトの読み書き
+registerLayoutAccess({
+  snapshot: () => ({ layout: plain(state.layout), decor: plain(state.decor) }),
+  apply(layouts, decors) {
+    batch(() => {
+      for (const [f, l] of Object.entries(layouts)) setState('layout', f, l ? reconcile(l) : undefined!);
+      for (const [id, d] of Object.entries(decors)) setState('decor', id, d ? reconcile(d) : undefined!);
+    });
+    scheduleSave('layout');
+    scheduleSave('decor');
+  },
+  lock: (fs) => fs.forEach((f) => locked.add(f)),
+  unlock: (fs) => fs.forEach((f) => locked.delete(f)),
+});
+
+/** Chrome で確定した位置 */
+async function positionOf(id: string) {
+  const [n] = await chrome.bookmarks.get(id);
+  return { parentId: n.parentId!, index: n.index! };
+}
+
 function ensureLayout(folderId: string, children: readonly string[]) {
   if (!state.layout[folderId]) {
     setState('layout', folderId, { breaks: [], snapshot: [...children] });
@@ -113,7 +137,7 @@ export function commitBreaks(folderId: string, breaks: readonly Break[], childre
 /** 右クリック「リストにする / アイコンにする / グリッドにする」 */
 /** 右クリック 1 回の「表示」：項目が属するまとまり全体の mode を変える */
 export function setBlockModeIn(folderId: string, children: readonly string[], x: string, mode: BlockMode) {
-  commitBreaks(folderId, setBlockMode(children, breaksOf(folderId), x, mode), children);
+  record(`${MODE_NAMES[mode]}にする`, () => commitBreaks(folderId, setBlockMode(children, breaksOf(folderId), x, mode), children));
 }
 
 /** 範囲メニューの「表示」（normalize = false は「範囲をまとまりにする」） */
@@ -124,8 +148,9 @@ export function setRangeModeIn(
   to: number,
   mode: BlockMode,
   normalize = false,
+  label = `${MODE_NAMES[mode]}にする`,
 ) {
-  commitBreaks(folderId, setRangeMode(children, breaksOf(folderId), from, to, mode, normalize), children);
+  record(label, () => commitBreaks(folderId, setRangeMode(children, breaksOf(folderId), from, to, mode, normalize), children));
 }
 
 export function setItemModeIn(folderId: string, children: readonly string[], x: string, mode: BlockMode) {
@@ -134,7 +159,7 @@ export function setItemModeIn(folderId: string, children: readonly string[], x: 
 
 /** 右クリック「ここで区切る」 */
 export function splitHere(folderId: string, children: readonly string[], x: string) {
-  commitBreaks(folderId, splitAt(children, breaksOf(folderId), x), children);
+  record('ここで区切る', () => commitBreaks(folderId, splitAt(children, breaksOf(folderId), x), children));
 }
 
 /**
@@ -146,7 +171,13 @@ export function updateBlock(
   children: readonly string[],
   first: string,
   patch: Partial<Omit<Break, 'anchor'>>,
+  /** ポップオーバーを開いている間の変更を 1 件にまとめるためのキー */
+  mergeKey?: string,
 ) {
+  record('まとまりの設定', () => updateBlockNow(folderId, children, first, patch), mergeKey);
+}
+
+function updateBlockNow(folderId: string, children: readonly string[], first: string, patch: Partial<Omit<Break, 'anchor'>>) {
   const breaks = breaksOf(folderId);
   let b = breaks.find((x) => x.anchor === first);
   if (!b) {
@@ -182,6 +213,7 @@ export async function moveRange(args: {
     blockAnchor: args.blockAnchor,
   });
   if (!plan.reorder) return;
+  beginRecord('移動');
   locked.add(args.srcFolder);
   locked.add(args.dstFolder);
   batch(() => {
@@ -198,17 +230,21 @@ export async function moveRange(args: {
     for (const m of plan.moves) {
       const dest: { parentId?: string; index?: number } = same ? {} : { parentId: args.dstFolder };
       if (m.index !== undefined) dest.index = m.index;
+      const from = await positionOf(m.id);
       await chrome.bookmarks.move(m.id, dest);
+      addOps({ kind: 'move', id: m.id, from, to: await positionOf(m.id) });
     }
     const ids = async (f: string) => (await chrome.bookmarks.getChildren(f)).map((n) => n.id);
     commitBreaks(args.srcFolder, plan.srcBreaks, await ids(args.srcFolder));
     if (!same) commitBreaks(args.dstFolder, plan.dstBreaks!, await ids(args.dstFolder));
   } catch (e) {
+    abortRecord();
     refreshBookmarks();
     throw e;
   } finally {
     locked.delete(args.srcFolder);
     locked.delete(args.dstFolder);
+    commitRecord();
   }
 }
 
@@ -229,6 +265,7 @@ export async function moveBookmark(args: {
     index: args.index,
     blockAnchor: args.blockAnchor,
   });
+  beginRecord('移動');
   locked.add(args.srcFolder);
   locked.add(args.dstFolder);
   // 並びと区切りを先に（同じ batch で）画面へ反映する。move の完了イベントを待つと、
@@ -247,7 +284,9 @@ export async function moveBookmark(args: {
     if (plan.reorder) {
       const dest: { parentId?: string; index?: number } = same ? {} : { parentId: args.dstFolder };
       if (args.index !== undefined) dest.index = args.index;
+      const from: BmOp & { kind: 'move' } = { kind: 'move', id: args.id, from: await positionOf(args.id), to: { parentId: '', index: 0 } };
       await chrome.bookmarks.move(args.id, dest);
+      addOps({ ...from, to: await positionOf(args.id) });
     }
     // 実際の並びで snapshot を取る
     const ids = async (f: string) => (await chrome.bookmarks.getChildren(f)).map((n) => n.id);
@@ -255,11 +294,13 @@ export async function moveBookmark(args: {
     commitBreaks(args.srcFolder, plan.srcBreaks, srcNow);
     if (!same) commitBreaks(args.dstFolder, plan.dstBreaks!, await ids(args.dstFolder));
   } catch (e) {
+    abortRecord();
     refreshBookmarks(); // 楽観的に反映した並びを実際の状態へ戻す
     throw e;
   } finally {
     locked.delete(args.srcFolder);
     locked.delete(args.dstFolder);
+    commitRecord();
   }
 }
 
@@ -276,11 +317,16 @@ export function updateBreak(folderId: string, anchor: string, patch: Partial<Omi
 
 /** まとまりの結合（上 / 下のまとまりに入れる。入れた先の設定が残る） */
 export function mergeBlockIn(folderId: string, children: readonly string[], first: string, dir: 'up' | 'down') {
-  commitBreaks(folderId, mergeBlock(children, breaksOf(folderId), first, dir), children);
+  record('結合', () => commitBreaks(folderId, mergeBlock(children, breaksOf(folderId), first, dir), children));
 }
 
 /** パネル幅。persist=false はドラッグ中の一時反映 */
 export function setFolderWidth(folderId: string, width: number | undefined, children: readonly string[], persist: boolean) {
+  // ドラッグ中（persist=false）は Flyout 側の beginRecord / commitRecord で 1 件にまとめる
+  record('パネル幅', () => setFolderWidthNow(folderId, width, children, persist));
+}
+
+function setFolderWidthNow(folderId: string, width: number | undefined, children: readonly string[], persist: boolean) {
   ensureLayout(folderId, children);
   if (width === undefined) {
     setState('layout', folderId, 'width', undefined);
@@ -292,6 +338,10 @@ export function setFolderWidth(folderId: string, width: number | undefined, chil
 
 /** 背景色を設定する（null で解除） */
 export function setDecor(id: string, bg: DecorColor | null) {
+  record('背景色', () => setDecorNow(id, bg));
+}
+
+function setDecorNow(id: string, bg: DecorColor | null) {
   if (bg === null) {
     // Solid store では undefined を代入するとプロパティが削除される
     setState('decor', id, undefined!);

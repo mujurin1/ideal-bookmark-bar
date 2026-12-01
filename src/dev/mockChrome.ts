@@ -205,6 +205,19 @@ export function installMockChrome() {
   const mock = {
     bookmarks: {
       getTree: async () => [structuredClone(root)],
+      get: async (ids: string | string[]) =>
+        (Array.isArray(ids) ? ids : [ids]).map((id) => {
+          const n = findByIdIn(root, id)!;
+          const p = findParent(root, id);
+          const { children: _c, ...rest } = n;
+          return { ...rest, parentId: p?.id, index: p?.children?.findIndex((c) => c.id === id) };
+        }),
+      update: async (id: string, changes: { title?: string }) => {
+        const n = findByIdIn(root, id)!;
+        if (changes.title !== undefined) n.title = changes.title;
+        mock.bookmarks.onChanged.fire(id, changes);
+        return { ...n };
+      },
       getChildren: async (id: string) => structuredClone(findByIdIn(root, id)?.children ?? []).map((c) => {
         delete c.children;
         return c;

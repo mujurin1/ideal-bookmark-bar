@@ -5,6 +5,7 @@ import { layoutState, setFolderWidth } from '../lib/layout';
 import { closeMenusFrom, OVERFLOW_ID, scheduleHover, setUi, ui, type MenuEntry } from '../lib/ui';
 import { barOverflowIds, barVisibleCount } from './BookmarkBar';
 import { FolderContent } from './FolderPanel';
+import { beginRecord, commitRecord } from '../lib/history';
 
 const MARGIN = 6;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max));
@@ -69,6 +70,7 @@ function Popup(props: { entry: MenuEntry; level: number }) {
     const startX = e.clientX;
     const startW = el.offsetWidth;
     let w = startW;
+    beginRecord('パネル幅'); // ドラッグ 1 回で履歴 1 件
     const move = (ev: PointerEvent) => {
       w = clamp(startW + ev.clientX - startX, 180, window.innerWidth - MARGIN * 2);
       setFolderWidth(id(), w, siblings(), false);
@@ -78,6 +80,7 @@ function Popup(props: { entry: MenuEntry; level: number }) {
       handle.removeEventListener('pointerup', up);
       handle.removeEventListener('pointercancel', up);
       setFolderWidth(id(), w, siblings(), true);
+      commitRecord();
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', up);

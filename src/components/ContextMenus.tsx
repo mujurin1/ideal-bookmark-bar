@@ -19,6 +19,7 @@ import { BLOCK_MODES } from '../lib/repair';
 import { closePopovers, setUi, ui, type CtxMenu } from '../lib/ui';
 import { MODE_LABELS } from './Block';
 import { Floating } from './Floating';
+import { record } from '../lib/history';
 
 export function ContextMenus() {
   return (
@@ -70,7 +71,7 @@ function ItemMenu(props: { menu: CtxMenu }) {
     if (range) setRangeModeIn(m.folderId, children(), range.from, range.to, mode);
     else setBlockModeIn(m.folderId, children(), m.id, mode);
   };
-  const setBg = (bg: DecorColor | null) => targets().forEach((id) => setDecor(id, bg));
+  const setBg = (bg: DecorColor | null) => record('背景色', () => targets().forEach((id) => setDecor(id, bg)));
   const run = (fn: () => void) => () => {
     fn();
     closePopovers();
@@ -132,7 +133,7 @@ function ItemMenu(props: { menu: CtxMenu }) {
               {(r) => (
                 <button
                   class="ctx-item"
-                  onClick={run(() => setRangeModeIn(m.folderId, children(), r().from, r().to, b().mode, false))}
+                  onClick={run(() => setRangeModeIn(m.folderId, children(), r().from, r().to, b().mode, false, '範囲をまとまりにする'))}
                 >
                   <span class="check" />
                   範囲をまとまりにする
@@ -182,11 +183,15 @@ function ItemMenu(props: { menu: CtxMenu }) {
   );
 }
 
+let editorSession = 0;
+
 function BlockEditor(props: { x: number; y: number; folderId: string; first: string }) {
   const children = () => bm.nodes[props.folderId]?.children ?? [];
   const brk = () => layoutState.layout[props.folderId]?.breaks.find((b) => b.anchor === props.first);
   const mode = () => brk()?.mode ?? 'list';
-  const update = (patch: Parameters<typeof updateBlock>[3]) => updateBlock(props.folderId, children(), props.first, patch);
+  // ポップオーバーを開いてから閉じるまでの変更は、履歴 1 件にまとめる
+  const session = `block-editor:${props.folderId}:${props.first}:${++editorSession}`;
+  const update = (patch: Parameters<typeof updateBlock>[3]) => updateBlock(props.folderId, children(), props.first, patch, session);
   const targets = () => mergeTargets(children(), layoutState.layout[props.folderId]?.breaks ?? [], props.first);
   const merge = (dir: 'up' | 'down') => {
     mergeBlockIn(props.folderId, children(), props.first, dir);

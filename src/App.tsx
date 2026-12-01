@@ -8,6 +8,7 @@ import { GearIcon } from './components/Icons';
 import { Settings } from './components/Settings';
 import { applyThemeVars, bgState, setBgImageBlob, setBgImageUrl } from './lib/background';
 import { bm } from './lib/bookmarks';
+import { redo, undo } from './lib/history';
 import { clearSelection, closeAllMenus, closeMenusFrom, closePopovers, hasPopover, setUi, toast, ui } from './lib/ui';
 
 const isEditable = (t: EventTarget | null) =>
@@ -59,6 +60,14 @@ export function App() {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // 元に戻す / やり直す。入力欄ではブラウザ標準の取り消しに任せる。ドラッグ・範囲選択中は何もしない
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
+        if (isEditable(e.target) || isEditable(document.activeElement) || ui.drag || ui.rangeSel) return;
+        e.preventDefault();
+        if (e.key.toLowerCase() === 'y' || e.shiftKey) void redo();
+        else void undo();
+        return;
+      }
       if (e.key !== 'Escape') return;
       if (ui.renaming) setUi('renaming', null); // 名前の変更を取り消し（入力欄側で確定しないよう印を付け済み）
       else if (hasPopover()) closePopovers();
