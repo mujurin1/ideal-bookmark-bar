@@ -200,6 +200,8 @@ export const zh_TW: Messages = {
   'settings.favCopyNone': '沒有可新增的網站（都已在清單中，或沒有常用網站）',
   'settings.favUnhide': '還原隱藏的網站（{n} 個）',
   'settings.favSyncHint': '「我的捷徑」和隱藏的網站會透過 Chrome 同步功能同步到你的其他裝置。',
+  'settings.chromeNtp': 'Chrome 新分頁',
+  'settings.chromeNtpOpen': '開啟 Chrome 原本的新分頁',
 
   'settings.data': '所有資料',
   'settings.backup': '備份',

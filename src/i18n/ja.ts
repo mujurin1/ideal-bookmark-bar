@@ -200,6 +200,8 @@ export const ja: Messages = {
   'settings.favCopyNone': '追加できるサイトがありません（すべて登録済みか、よく使うサイトが空です）',
   'settings.favUnhide': '非表示にしたサイトを元に戻す（{n} 件）',
   'settings.favSyncHint': '「自分で登録」のリストと非表示にしたサイトは、Chrome の同期で他の端末にも反映されます。',
+  'settings.chromeNtp': 'Chrome の新しいタブ',
+  'settings.chromeNtpOpen': 'Chrome 本来の新しいタブを開く',
 
   'settings.data': '全データ',
   'settings.backup': 'バックアップ',

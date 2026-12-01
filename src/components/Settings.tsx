@@ -372,8 +372,8 @@ function ViewSettings() {
         <div class="srow">
           <span class="slabel">{t('settings.position')}</span>
           <select value={sr().position} onChange={(e) => updateSearch({ position: e.currentTarget.value as 'center' | 'top' })}>
-            <option value="center">{t('settings.posCenter')}</option>
             <option value="top">{t('settings.posTop')}</option>
+            <option value="center">{t('settings.posCenter')}</option>
           </select>
         </div>
       </section>
@@ -446,8 +446,26 @@ function ViewSettings() {
         </Show>
         <p class="hint">{t('settings.favSyncHint')}</p>
       </section>
+      <section>
+        <div class="sec-head">
+          <h3>{t('settings.chromeNtp')}</h3>
+        </div>
+        <div class="srow">
+          <span class="slabel" />
+          <div class="sctrl">
+            <button onClick={openChromeNtp}>{t('settings.chromeNtpOpen')}</button>
+          </div>
+        </div>
+      </section>
     </>
   );
+}
+
+/** Chrome 本来の新しいタブ（拡張で上書きしていても chrome://new-tab-page/ を直接開けば表示される） */
+function openChromeNtp() {
+  const url = 'chrome://new-tab-page/';
+  if (typeof chrome !== 'undefined' && chrome.tabs?.create) void chrome.tabs.create({ url });
+  else window.open(url, '_blank');
 }
 
 /** データタブ：全データの書き出し / 読み込み */
