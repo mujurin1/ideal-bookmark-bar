@@ -45,10 +45,6 @@
 ■ プライバシー
 ・アフィリエイトリンクや広告は一切使用していません。
 ・ブックマークや閲覧履歴を外部に送信・収集することはありません。
-
-■ 謝辞
-スクリーンショットの背景には、Chrome テーマ「Ninelooks」（作者: 2dbonsai さん）を使わせていただきました。
-素敵なテーマをありがとうございます。
 ```
 
 ### English
@@ -88,15 +84,13 @@ It uses Chrome's own bookmarks as they are, so syncing across your devices works
 ■ Privacy
 ・No affiliate links and no ads.
 ・Your bookmarks and browsing history are never sent or collected.
-
-■ Acknowledgments
-The screenshots use the Chrome theme "Ninelooks" by 2dbonsai.
-Thank you for the wonderful theme!
 ```
 
-## 謝辞（ストアの説明欄の末尾に入れる）
+## 謝辞（ストアの説明欄には入れない）
 
-スクリーンショットの背景に Chrome テーマ「Ninelooks」（作者: 2dbonsai）を使っている場合に入れる。
+スクリーンショットの背景に Chrome テーマ「Ninelooks」（作者: 2dbonsai）を使っている場合の謝辞。
+**ストアの説明欄には書かない**: 2026-12-02、説明欄末尾の謝辞が「キーワード スパム（Yellow Argon）」として却下された。
+他のアイテム名・作者名は無関係なキーワードと見なされる。謝辞は README など、ストアの外に置く。
 
 | 言語 | 文 |
 | --- | --- |
