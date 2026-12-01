@@ -1061,6 +1061,8 @@ button.danger {
   border-bottom: 2px solid transparent;
   border-radius: 0;
   background: #fff;
+  /* 背景は枠の内側だけに塗る（透明な下枠の部分まで白く塗ると、下のグレーの区切り線が隠れる） */
+  background-clip: padding-box;
   color: #5f6368;
 }
 
