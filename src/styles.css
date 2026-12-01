@@ -1105,7 +1105,7 @@ button.danger {
   --tile-icon-bg: color-mix(in srgb, var(--theme-ntp-section-rgb, #e8eaed) 35%, #fff);
   /* Chrome の NTP と同じく、背景画像が透けて見える半透明の角丸。
      rgba の背景は文字と同じレイヤーに描かれるので ClearType は切れない（切れるのは backdrop-filter などで別レイヤーになる場合） */
-  --tile-hover: rgba(255, 255, 255, 0.55);
+  --tile-hover: rgba(255, 255, 255, 0.35);
 }
 
 .ntp-main {
