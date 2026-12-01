@@ -1110,6 +1110,11 @@ button.danger {
   padding: max(48px, calc(50vh - 34px - 170px)) 16px 32px;
 }
 
+/* 高さが足りないときは中身を縮めずにスクロールさせる（flex の既定の shrink で検索バーなどが潰れないように） */
+.ntp-main > * {
+  flex-shrink: 0;
+}
+
 .ntp-main.top {
   padding-top: 56px;
 }
