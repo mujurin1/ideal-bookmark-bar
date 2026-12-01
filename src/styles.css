@@ -66,8 +66,15 @@ a {
   text-decoration: none;
 }
 
+#root {
+  height: 100%;
+}
+
+/* バーは上に固定し、その下（ロゴ・検索・お気に入り）だけをスクロールさせる（ページ全体は overflow: hidden） */
 .app {
   position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
 }
 
@@ -93,6 +100,7 @@ a {
 .bar {
   position: relative;
   z-index: 50;
+  flex: none;
   display: flex;
   align-items: center;
   height: 34px;
@@ -1090,12 +1098,16 @@ button.danger {
 .ntp-main {
   position: relative;
   z-index: 1;
+  /* 窓が低いときはここだけスクロールする（背景は透明のまま。下端に余白） */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 28px;
   /* 中央：縦中央より少し上 */
-  padding: max(48px, calc(50vh - 34px - 170px)) 16px 0;
+  padding: max(48px, calc(50vh - 34px - 170px)) 16px 32px;
 }
 
 .ntp-main.top {
