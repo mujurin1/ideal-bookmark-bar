@@ -128,7 +128,7 @@ export const ja: Messages = {
   'settings.themeImport': '取り込む',
   'settings.themeChoose': 'フォルダを選択…',
   'settings.themeImported': 'テーマ「{name}」を取り込みました',
-  'settings.themeWhere': 'ヒント',
+  'settings.themeWhere': 'テーマフォルダの選択について',
   'settings.themeWhere1': 'テーマ拡張機能のフォルダ（manifest.json があるフォルダ、またはその 1 つ上）を選びます。通常は次の場所です。',
   'settings.themeWhereVersion': 'バージョン',
   'settings.themeWhere2': '選ぶと「ファイルをアップロードしますか？」と確認されますが、どこにも送信されず拡張の中で読むだけです。',

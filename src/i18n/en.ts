@@ -141,7 +141,7 @@ export const en = {
   'settings.themeImport': 'Import',
   'settings.themeChoose': 'Choose folder…',
   'settings.themeImported': 'Imported theme "{name}"',
-  'settings.themeWhere': 'Hint',
+  'settings.themeWhere': 'About selecting the theme folder',
   'settings.themeWhere1': 'Choose the theme extension folder (the one with manifest.json, or its parent). It is usually here:',
   'settings.themeWhereVersion': 'version',
   'settings.themeWhere2':

@@ -128,7 +128,7 @@ export const ko: Messages = {
   'settings.themeImport': '가져오기',
   'settings.themeChoose': '폴더 선택…',
   'settings.themeImported': '테마 "{name}"을(를) 가져왔습니다',
-  'settings.themeWhere': '도움말',
+  'settings.themeWhere': '테마 폴더 선택 안내',
   'settings.themeWhere1': '테마 확장 프로그램의 폴더(manifest.json이 있는 폴더 또는 그 상위 폴더)를 선택하세요. 보통 다음 위치에 있습니다.',
   'settings.themeWhereVersion': '버전',
   'settings.themeWhere2': 'Chrome에서 "파일을 업로드하시겠습니까?"라고 묻지만, 파일은 어디에도 전송되지 않고 확장 프로그램 안에서만 읽습니다.',
