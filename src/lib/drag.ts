@@ -274,6 +274,14 @@ function onKey(e: KeyboardEvent) {
     e.preventDefault();
     e.stopImmediatePropagation();
     end();
+    // 取り消した後、ボタンを離したときのクリックでリンクが開かないようにする
+    const stop = (ev: Event) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+    const up = () => window.setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
+    window.addEventListener('click', stop, { capture: true, once: true });
+    window.addEventListener('pointerup', up, { capture: true, once: true });
   }
 }
 

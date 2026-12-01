@@ -127,6 +127,23 @@ bun run screenshots --skip-build          # ビルドを省く
 bun run screenshots --theme "<Chrome テーマのフォルダ>"   # そのテーマの背景と色で撮る（環境変数 IBB_THEME でも可）
 ```
 
+### 自分のブックマークとデータで撮る（--mine）
+
+```sh
+bun run screenshots --mine                                # 既定（下記）で ja を撮る → store/screenshots-mine/ja/
+bun run screenshots --mine en --open "ゲーム/ゲームサイト"   # 言語や開くフォルダを指定
+```
+
+- `--bookmarks`（既定: `%LOCALAPPDATA%\Google\Chrome\User Data\Default\Bookmarks`）を読み、一時プロファイルに同じブックマークの木を作る。
+  本人のプロファイルは読むだけ（Chrome が起動中でもよい）。
+- `--data`（既定: ダウンロードフォルダで一番新しい `ideal-bookmark-bar-*.json`）を、ブックマークの ID を付け替えてから
+  拡張の「読み込み」と同じ経路で入れる。無ければ止まるので、先に設定の「データ」タブで書き出しておく。
+- `--theme`（既定: Preferences の `extensions.theme.pack`）は、書き出しにテーマも背景画像も無いときだけ使う。
+- `--open`（既定: `ゲーム/ゲームサイト`）はバーのフォルダ名 / サブフォルダ名のパス。見つからなければ候補のフォルダ名を出して止まる。
+- 撮る場面: 1 パスを開いた状態 / 2 一番深いパネルの右クリックメニュー / 3 範囲選択してドラッグ中 / 4 検索バー・お気に入り・右上のリンク / 5 設定。今日のロゴは出さない。
+- ファビコンは、写る可能性のある URL（パスのフォルダの中身・バー直下・お気に入り・右上のリンク）だけ事前に開く。ログには件数だけを出し、名前や URL は出さない。
+- 出力には本人のデータが写るので共有しないこと（store/ は .gitignore 済み）。一時的に作る読み込み用のファイルは撮影後に消す。
+
 - 初回は Playwright のブラウザが必要: `bunx playwright install chromium`
 - 出力: `store/screenshots/<lang>/`
   - `1-panel.png` / `2-context-menu.png` / `3-range-drag.png` / `4-search-shortcuts.png` / `5-settings.png`（1280×800）

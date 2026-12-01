@@ -135,3 +135,32 @@ export function base64ToBytes(b64: string): Uint8Array {
   for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
   return out;
 }
+
+/**
+ * ブックマークの ID を付け替える（別のプロファイルに同じブックマークを作り直したときなど）。
+ * layout / decor のキー、区切りの anchor、snapshot を map で新しい ID にする。対応しない ID は捨てる。
+ * それ以外の項目はそのまま。
+ */
+export function remapBackupIds(d: BackupData, map: Readonly<Record<string, string>>): BackupData {
+  const out: BackupData = { ...d };
+  if (d.layout) {
+    const layout: NonNullable<BackupData['layout']> = {};
+    for (const [folderId, l] of Object.entries(d.layout)) {
+      const nf = map[folderId];
+      if (!nf) continue;
+      const next: (typeof layout)[string] = {
+        breaks: l.breaks.filter((b) => map[b.anchor]).map((b) => ({ ...b, anchor: map[b.anchor] })),
+        snapshot: l.snapshot.filter((id) => map[id]).map((id) => map[id]),
+      };
+      if (l.width !== undefined) next.width = l.width;
+      layout[nf] = next;
+    }
+    out.layout = layout;
+  }
+  if (d.decor) {
+    const decor: NonNullable<BackupData['decor']> = {};
+    for (const [id, v] of Object.entries(d.decor)) if (map[id]) decor[map[id]] = v;
+    out.decor = decor;
+  }
+  return out;
+}

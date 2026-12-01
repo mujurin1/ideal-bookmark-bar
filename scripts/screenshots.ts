@@ -9,20 +9,34 @@
 // - 出力: store/screenshots/<lang>/{1-panel,2-context-menu,3-range-drag,4-search-shortcuts,5-settings}.png,
 //         promo-small-440x280.png, promo-marquee-1400x560.png
 //   アイコン: public/icons/icon{16,32,48,128}.png（manifest の icons）
+// - --mine：本人のブックマーク（Chrome の Bookmarks）と拡張の全データの書き出しで撮る（store/screenshots-mine/<lang>/）。
+//   --bookmarks / --data / --theme / --open で個別に指定できる。名前や URL はログに出さない
 // - --theme <Chrome テーマのフォルダ>（または環境変数 IBB_THEME）で、そのテーマの背景と色で撮る。
 //   テーマのファイルは読むだけで、リポジトリにはコピーしない
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium, type BrowserContext, type Page } from 'playwright';
 import { toSyncItems, toSyncItemsFor } from '../src/lib/favPure.ts';
+import { makeBackupFile, parseBackup, remapBackupIds } from '../src/lib/backupPure.ts';
+import {
+  defaultProfileDir,
+  findInstalledTheme,
+  findLatestExport,
+  readChromeBookmarks,
+  resolvePath,
+  urlsToWarm,
+  type ChromeBookmarkNode,
+  type ChromeBookmarks,
+} from './mineLib.ts';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DIST = join(ROOT, 'dist');
 const OUT = join(ROOT, 'store', 'screenshots');
 const WORK = join(ROOT, 'store', '.tmp');
+const OUT_MINE = join(ROOT, 'store', 'screenshots-mine');
 
 const ALL_LANGS = ['ja', 'en', 'zh_CN', 'zh_TW', 'ko'] as const;
 type Lang = (typeof ALL_LANGS)[number];
@@ -216,9 +230,9 @@ async function launch(profile: string, lang: Lang): Promise<BrowserContext> {
 }
 
 /** ファビコンを出すため、一度ページを開いて Chrome のファビコンのキャッシュに入れる */
-async function warmFavicons(profile: string) {
+async function warmFavicons(profile: string, urls: readonly string[] = ALL_URLS) {
   const ctx = await launch(profile, 'en');
-  const queue = [...ALL_URLS];
+  const queue = [...urls];
   const worker = async () => {
     const page = await ctx.newPage();
     for (let url = queue.shift(); url; url = queue.shift()) {
@@ -531,12 +545,275 @@ async function promoTiles(langs: Lang[], bgFile: string) {
 
 // ---------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------
+// --mine：本人のブックマークと拡張のデータで撮る（名前や URL はログに出さない）
+// ---------------------------------------------------------------------------------------------
+
+interface MineOptions {
+  bookmarksFile: string;
+  dataFile: string;
+  themeDir?: string;
+  openPath: string[];
+}
+
+/** 一時プロファイルに同じブックマークの木を作り、「元の ID → 新しい ID」の対応表を返す */
+async function recreateBookmarks(page: Page, bm: ChromeBookmarks): Promise<{ map: Record<string, string>; failed: number }> {
+  const strip = (n: ChromeBookmarkNode): ChromeBookmarkNode => ({
+    id: n.id,
+    type: n.type,
+    name: n.name,
+    url: n.url,
+    children: n.children?.map(strip),
+  });
+  return page.evaluate(
+    async ({ roots }) => {
+      const map: Record<string, string> = {};
+      let failed = 0;
+      const walk = async (nodes: typeof roots.bar.children, parentId: string) => {
+        for (const n of nodes ?? []) {
+          try {
+            if (n.type === 'url') map[n.id] = (await chrome.bookmarks.create({ parentId, title: n.name, url: n.url })).id;
+            else {
+              const id = (await chrome.bookmarks.create({ parentId, title: n.name })).id;
+              map[n.id] = id;
+              await walk(n.children, id);
+            }
+          } catch {
+            failed++;
+          }
+        }
+      };
+      map[roots.bar.id] = '1';
+      map[roots.other.id] = '2';
+      await walk(roots.bar.children, '1');
+      await walk(roots.other.children, '2');
+      if (roots.synced) {
+        map[roots.synced.id] = '3';
+        await walk(roots.synced.children, '3');
+      }
+      return { map, failed };
+    },
+    { roots: { bar: strip(bm.bar), other: strip(bm.other), synced: bm.synced ? strip(bm.synced) : undefined } },
+  );
+}
+
+/** 拡張の _favicon が既定のアイコン（取れていない）かを数える */
+async function countMissingFavicons(page: Page, urls: string[]): Promise<number> {
+  return page.evaluate(async (urls) => {
+    const bytes = async (pageUrl: string) => {
+      const u = new URL(chrome.runtime.getURL('/_favicon/'));
+      u.searchParams.set('pageUrl', pageUrl);
+      u.searchParams.set('size', '32');
+      return new Uint8Array(await (await fetch(u)).arrayBuffer()).join(',');
+    };
+    const fallback = await bytes('https://no-favicon.invalid/');
+    let missing = 0;
+    for (const url of urls) if ((await bytes(url)) === fallback) missing++;
+    return missing;
+  }, urls);
+}
+
+async function shootMine(profile: string, lang: Lang, opts: MineOptions, bgFile: string) {
+  const bm = readChromeBookmarks(opts.bookmarksFile);
+  const path = resolvePath(bm, opts.openPath);
+  if (!path.ok) {
+    throw new Error(
+      `--open のパスが見つかりません（${opts.openPath.slice(0, path.at + 1).join('/')}）。この階層のフォルダ: ${path.candidates.join(' / ') || '（なし）'}`,
+    );
+  }
+  const parsed = parseBackup(readFileSync(opts.dataFile, 'utf-8'));
+  if (!parsed) throw new Error('--data のファイルが拡張の全データの書き出しではありません');
+
+  // ファビコン：写る可能性のある URL だけ一度開く
+  const urls = urlsToWarm(bm, path.folders, parsed);
+  console.log(`• ファビコンのキャッシュ: ${urls.length} 件の URL を開く`);
+  await warmFavicons(profile, urls);
+
+  const dir = join(OUT_MINE, lang);
+  mkdirSync(dir, { recursive: true });
+  const ctx = await launch(profile, lang);
+  const tmpData = join(WORK, `mine-${lang}.json`);
+  try {
+    const page = await ctx.newPage();
+    let errors = 0;
+    page.on('pageerror', () => errors++);
+    page.on('console', (m) => m.type() === 'error' && errors++);
+    page.on('dialog', (d) => void d.accept());
+    await page.goto('chrome://newtab/');
+    await page.waitForSelector('#root');
+    await page.waitForTimeout(800);
+
+    console.log('• ブックマークを作り直す');
+    const { map, failed } = await recreateBookmarks(page, bm);
+    console.log(`  ${Object.keys(map).length} 件（作れなかった: ${failed} 件）`);
+    const missing = await countMissingFavicons(page, urls);
+    console.log(`  ファビコンが取れなかった URL: ${missing} / ${urls.length} 件`);
+
+    // 拡張のデータ：ID を付け替え、言語は撮影言語、今日のロゴは出さない。拡張の「読み込み」と同じ経路で入れる
+    const data = remapBackupIds(parsed, map);
+    data.lang = lang;
+    data.ntp = { ...(data.ntp ?? {}), logo: { show: false, fallback: 'none' }, settingsTab: 'look' };
+    writeFileSync(tmpData, JSON.stringify(makeBackupFile(data, new Date())));
+    await page.reload();
+    await page.waitForSelector('.bar-item');
+    await page.click('.fab-btn');
+    await page.locator('.settings-tabs button').nth(2).click();
+    await Promise.all([
+      page.waitForEvent('load', { timeout: 20000 }),
+      page.setInputFiles('.settings input[accept="application/json,.json"]', tmpData),
+    ]);
+    await page.waitForSelector('.bar-item');
+    // 書き出しにテーマも背景も無ければ、インストール済みのテーマ（または自作の背景）
+    if (!data.theme && !data.bgImage) {
+      await page.click('.fab-btn');
+      if (opts.themeDir) await page.setInputFiles('.settings input[type=file]:not([accept])', opts.themeDir);
+      else await page.setInputFiles('.settings input[type=file][accept="image/*"]', bgFile);
+      await page.waitForTimeout(800);
+    }
+    await page.reload(); // お知らせを消す
+    await page.waitForSelector('.bar-item');
+    await page.waitForTimeout(1000);
+
+    /** 何も無いところ（リンクやボタンの無い場所）を探して押す。本人のデータでは配置が分からないため */
+    const clickBlank = async () => {
+      const pt = await page.evaluate(() => {
+        for (let y = 760; y > 60; y -= 40)
+          for (let x = 30; x < 1250; x += 60) {
+            const el = document.elementFromPoint(x, y);
+            if (el && !el.closest('a, button, input, select, .popup, .corner, .settings, .fab, .favorites, .search-box, .ntp-logo, .bar'))
+              return { x, y };
+          }
+        return null;
+      });
+      if (pt) await page.mouse.click(pt.x, pt.y);
+    };
+    const closeAll = async () => {
+      for (let i = 0; i < 4; i++) await page.keyboard.press('Escape');
+      await clickBlank();
+      await page.mouse.move(1270, 640);
+      await settle(page);
+    };
+    /** --open のパスを開き、一番深いパネルの level を返す */
+    const openPath = async (): Promise<number> => {
+      const [first, ...rest] = opts.openPath;
+      const onBar = page.locator('.bar-main .bar-folder').filter({ has: page.locator(`.bar-label`, { hasText: new RegExp(`^${escapeRe(first)}$`) }) });
+      let level = 0;
+      if (await onBar.count()) {
+        await onBar.first().click();
+      } else {
+        // バーに入りきらないときは » から
+        await page.click('.bar-chevron');
+        await page.waitForSelector('.popup.panel');
+        await folderItem(0, first).hover();
+        level = 1;
+      }
+      await page.waitForSelector(`.popup[data-level="${level}"]`);
+      for (const name of rest) {
+        await folderItem(level, name).hover();
+        level++;
+        await page.waitForSelector(`.popup[data-level="${level}"]`);
+      }
+      await settle(page);
+      return level;
+    };
+    const folderItem = (level: number, name: string) =>
+      page
+        .locator(`.popup[data-level="${level}"] .item-wrap[data-is-folder]`)
+        .filter({ has: page.locator('.item-label', { hasText: new RegExp(`^${escapeRe(name)}$`) }) })
+        .first();
+    const linkItems = (level: number) => page.locator(`.popup[data-level="${level}"] .item-wrap:not([data-is-folder])`);
+    const centerOf = async (loc: ReturnType<Page['locator']>) => {
+      await loc.scrollIntoViewIfNeeded();
+      const b = (await loc.boundingBox())!;
+      return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), b };
+    };
+
+    // 1. パスを開いた状態
+    await openPath();
+    await shoot(page, join(dir, '1-panel.png'));
+
+    // 2. 一番深いパネルの、URL のある最初の項目の右クリックメニュー
+    await closeAll();
+    let deep = await openPath();
+    if (await linkItems(deep).count()) {
+      const c = await centerOf(linkItems(deep).first());
+      await page.mouse.move(c.x, c.y);
+      await page.mouse.down({ button: 'right' });
+      await page.mouse.up({ button: 'right' });
+      await page.waitForSelector('.ctx-menu');
+      await settle(page);
+    }
+    await shoot(page, join(dir, '2-context-menu.png'));
+
+    // 3. 一番深いパネルで、連続する 3 件（足りなければ 2 件）を範囲選択してドラッグしている途中
+    await closeAll();
+    deep = await openPath();
+    {
+      const all = page.locator(`.popup[data-level="${deep}"] .item-wrap`);
+      const n = await all.count();
+      if (n >= 2) {
+        const start = n >= 4 ? 1 : 0;
+        const count = Math.min(3, n - start);
+        const a = await centerOf(all.nth(start));
+        const b = await centerOf(all.nth(start + count - 1));
+        await page.mouse.move(a.x, a.y);
+        await page.mouse.down({ button: 'right' });
+        await page.mouse.move(b.x, b.y, { steps: 6 });
+        await page.mouse.up({ button: 'right' });
+        await page.waitForSelector('.ctx-menu');
+        await page.keyboard.press('Escape');
+        await settle(page);
+        const from = await centerOf(all.nth(start));
+        // 先頭の項目の上半分へ（選択が先頭からなら、最後の項目の下半分へ）
+        const to = start > 0 ? await centerOf(all.nth(0)) : await centerOf(all.nth(n - 1));
+        const ty = start > 0 ? to.b.y + 4 : to.b.y + to.b.height - 4;
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x + 20, ty, { steps: 12 });
+        await page.mouse.move(to.x + 22, ty + 1, { steps: 2 });
+        await settle(page);
+      }
+    }
+    await shoot(page, join(dir, '3-range-drag.png'));
+    await page.keyboard.press('Escape');
+    await page.mouse.move(1270, 640);
+    await page.mouse.up();
+
+    // 4. 検索バー・お気に入り・右上のリンク（グループがあれば開く）
+    await closeAll();
+    if (await page.locator('.corner-group-btn').count()) {
+      await page.locator('.corner-group-btn').first().click();
+      await page.waitForSelector('.corner-panel');
+      await settle(page);
+    }
+    await shoot(page, join(dir, '4-search-shortcuts.png'));
+
+    // 5. 設定（外観タブ）
+    await closeAll();
+    await page.click('.fab-btn');
+    await page.waitForSelector('.settings');
+    await settle(page);
+    await shoot(page, join(dir, '5-settings.png'));
+    if (errors) console.warn(`[${lang}] コンソールのエラー: ${errors} 件`);
+  } finally {
+    await ctx.close();
+    rmSync(tmpData, { force: true }); // 本人のデータを含むので消す
+  }
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 async function main() {
   const args = process.argv.slice(2);
-  const langs = (args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--theme') as Lang[]).filter((l) => ALL_LANGS.includes(l));
-  const targets: Lang[] = langs.length ? langs : [...ALL_LANGS];
-  const ti = args.indexOf('--theme');
-  const themeDir = (ti >= 0 ? args[ti + 1] : undefined) ?? process.env.IBB_THEME ?? undefined;
+  const VALUE_OPTS = ['--theme', '--bookmarks', '--data', '--open'];
+  const opt = (name: string) => {
+    const i = args.indexOf(name);
+    return i >= 0 ? args[i + 1] : undefined;
+  };
+  const langs = (args.filter((a, i) => !a.startsWith('--') && !VALUE_OPTS.includes(args[i - 1])) as Lang[]).filter((l) => ALL_LANGS.includes(l));
+  const mine = args.includes('--mine');
+  const targets: Lang[] = langs.length ? langs : mine ? ['ja'] : [...ALL_LANGS];
+  const themeDir = opt('--theme') ?? process.env.IBB_THEME ?? (mine ? (findInstalledTheme() ?? undefined) : undefined);
   mkdirSync(WORK, { recursive: true });
   mkdirSync(OUT, { recursive: true });
 
@@ -546,6 +823,37 @@ async function main() {
     console.log('• bun run build');
     const r = spawnSync('bun', ['run', 'build'], { cwd: ROOT, stdio: 'inherit', shell: true });
     if (r.status !== 0) throw new Error('build failed');
+  }
+
+  if (mine) {
+    const dataFile = opt('--data') ?? findLatestExport();
+    if (!dataFile) {
+      throw new Error(
+        'ダウンロードフォルダに ideal-bookmark-bar-*.json が見つかりません。拡張の設定の「データ」タブで「書き出し」をしてから実行してください（--data でファイルを指定することもできます）。',
+      );
+    }
+    const options: MineOptions = {
+      bookmarksFile: opt('--bookmarks') ?? join(defaultProfileDir(), 'Bookmarks'),
+      dataFile,
+      themeDir,
+      openPath: (opt('--open') ?? 'ゲーム/ゲームサイト').split('/').filter(Boolean),
+    };
+    console.log(`• --mine（データ: ${basename(dataFile)}、テーマ: ${themeDir ? 'あり' : 'なし'}）`);
+    for (const lang of targets) {
+      const profile = mkdtempSync(join(tmpdir(), 'ibb-mine-'));
+      try {
+        console.log(`• ${lang}: スクリーンショット（本人のデータ）`);
+        await shootMine(profile, lang, options, join(WORK, 'background.png'));
+      } finally {
+        try {
+          rmSync(profile, { recursive: true, force: true });
+        } catch {
+          // 閉じきる前だと消せないことがある
+        }
+      }
+    }
+    console.log(`done → ${OUT_MINE}`);
+    return;
   }
 
   const profile = mkdtempSync(join(tmpdir(), 'ibb-shots-'));
