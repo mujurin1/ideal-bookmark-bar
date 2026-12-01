@@ -65,8 +65,18 @@ export function App() {
       const t = e.target as Element | null;
       if (!t?.closest) return;
       if (t.closest('.popover, .ctx-menu, .title-input')) return;
-      // 右上のグループのパネルは、外側を押したら閉じる
-      if (ui.cornerOpen && !t.closest('.corner-panel, .corner-group-btn')) setUi('cornerOpen', null);
+      // 右上のグループのパネルは、外側をクリックしたら閉じる。
+      // 押した瞬間に閉じると、パネルへ入れようとアイコンをドラッグし始めただけで閉じてしまうので、
+      // 離したときにほとんど動いていなければ（＝クリック）閉じる。ドラッグなら開いたまま
+      if (ui.cornerOpen && !t.closest('.corner-panel, .corner-group-btn')) {
+        const sx = e.clientX;
+        const sy = e.clientY;
+        const up = (u: PointerEvent) => {
+          window.removeEventListener('pointerup', up, true);
+          if (Math.hypot(u.clientX - sx, u.clientY - sy) < 5) setUi('cornerOpen', null);
+        };
+        window.addEventListener('pointerup', up, true);
+      }
       // 選択外を押したら選択を解除（選択中の項目なら、ドラッグや範囲メニューのために残す）
       if (ui.selection) {
         const id = t.closest<HTMLElement>('.item-wrap')?.dataset.id;
