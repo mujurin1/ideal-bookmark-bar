@@ -169,4 +169,8 @@ Thank you for the wonderful theme!
 
 ### Privacy policy URL
 
-[PRIVACY.md](PRIVACY.md)（英語）/ [PRIVACY.ja.md](PRIVACY.ja.md)。公開リポジトリならその URL を、そうでなければ GitHub Pages などに置いた URL を入れる。
+管理画面にはこの URL を入れる:
+
+https://github.com/mujurin1/ideal-bookmark-bar/blob/main/docs/PRIVACY.md
+
+（日本語版: https://github.com/mujurin1/ideal-bookmark-bar/blob/main/docs/PRIVACY.ja.md）
