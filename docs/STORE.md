@@ -4,6 +4,96 @@
 
 `bun run screenshots --theme "<Ninelooks のフォルダ>"` で `store/screenshots/<lang>/` に生成する（手順は [DEVELOPMENT.md](DEVELOPMENT.md)）。
 
+## 掲載文（Store listing）
+
+ストアの管理画面の「説明」にそのまま貼る。短い説明は manifest の `appDesc`（`public/_locales/*/messages.json`）がストアの概要として使われる。
+
+### 日本語
+
+**短い説明**（132 文字以内）
+
+> ブックマークバーのフォルダの中を、グリッドやアイコンの並び、見出し付きのまとまりで自由にレイアウトできる新しいタブです。
+
+**詳しい説明**
+
+```
+いつものブックマークバーはそのままに、フォルダを開いたときの中身を自由にレイアウトできる新しいタブです。
+ブックマーク自体は Chrome のものをそのまま使うので、ほかの端末との同期もいつもどおりです。
+
+■ フォルダの中を、見やすく並べられます
+・リスト / グリッド / アイコンの並びを、まとまりごとに切り替えられます。
+・見出しを付けて、まとまりで整理できます。
+・よく使うものに背景色を付けて、目立たせられます。
+
+■ 右クリックとドラッグで直感的に操作できます
+・右クリックで、表示の切り替え、名前の変更、背景色の設定ができます。
+・ドラッグで並べ替えられます。フォルダやバーへの移動もそのままできます。
+・右ボタンを押したまま動かすと、まとめて選択して、まとめて移動できます。
+・Ctrl+Z で元に戻せます。
+
+■ 新しいタブとしても使えます
+・Chrome の既定の検索エンジンで検索できます。
+・お気に入り（よく使うサイト、または自分で登録したもの）を並べられます。
+・今日の Google ロゴを表示します。
+・右上に、自分で並べられるリンクとランチャーを置けます。
+・使っている Chrome テーマの背景を、そのまま取り込めます。
+
+■ そのほか
+・日本語 / English / 简体中文 / 繁體中文 / 한국어 に対応しています。
+・全データをバックアップして、別の PC へ移行できます。
+
+■ プライバシー
+・アフィリエイトリンクや広告は一切使用していません。
+・ブックマークや閲覧履歴を外部に送信・収集することはありません。
+
+■ 謝辞
+スクリーンショットの背景には、Chrome テーマ「Ninelooks」（作者: 2dbonsai さん）を使わせていただきました。
+素敵なテーマをありがとうございます。
+```
+
+### English
+
+**Short description** (132 characters max)
+
+> A new tab page that lets you freely lay out what's inside your bookmarks bar folders — grids, icon rows, and titled groups.
+
+**Detailed description**
+
+```
+Keep your familiar bookmarks bar, and freely lay out what you see when you open a folder.
+It uses Chrome's own bookmarks as they are, so syncing across your devices works just as before.
+
+■ Arrange folder contents the way you like
+・Switch each group between list, grid, and icon layouts.
+・Add titles to organize bookmarks into groups.
+・Give frequently used bookmarks a background color to make them stand out.
+
+■ Intuitive right-click and drag
+・Right-click to change the layout, rename, or set a background color.
+・Drag to reorder. Moving into folders or onto the bar works too.
+・Hold the right mouse button and drag to select several bookmarks and move them together.
+・Undo with Ctrl+Z.
+
+■ A full new tab page, too
+・Search with Chrome's default search engine.
+・Show shortcuts (your most visited sites, or your own list).
+・Show today's Google logo.
+・Place your own links and a launcher at the top right.
+・Import the background of the Chrome theme you're using.
+
+■ Also
+・Available in 日本語 / English / 简体中文 / 繁體中文 / 한국어.
+・Back up all your data and move it to another PC.
+
+■ Privacy
+・No affiliate links and no ads.
+・Your bookmarks and browsing history are never sent or collected.
+
+■ Acknowledgments
+The screenshots use the Chrome theme "Ninelooks" by 2dbonsai.
+Thank you for the wonderful theme!
+```
+
 ## 謝辞（ストアの説明欄の末尾に入れる）
 
 スクリーンショットの背景に Chrome テーマ「Ninelooks」（作者: 2dbonsai）を使っている場合に入れる。

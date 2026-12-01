@@ -4,7 +4,7 @@
     "description": "Extension name"
   },
   "appDesc": {
-    "message": "Recreates the bookmarks bar on the New Tab page and lets you lay out folder menus in lists, grids and icon rows.",
+    "message": "A new tab page that lets you freely lay out what's inside your bookmarks bar folders — grids, icon rows, and titled groups.",
     "description": "Extension description (max 132 characters)"
   }
 }
