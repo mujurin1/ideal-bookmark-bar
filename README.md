@@ -77,3 +77,7 @@ Layouts are tied to bookmark IDs, so they can't be restored if the bookmark IDs 
 | `https://www.google.com/*` | Fetch information about today's Google logo (Doodle). No cookies are sent; it is fetched about once a day and kept inside the extension |
 
 Your browsing history and bookmarks are never sent anywhere.
+
+## License
+
+[MIT](LICENSE)
