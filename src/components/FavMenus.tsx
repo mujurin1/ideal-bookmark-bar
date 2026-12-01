@@ -230,11 +230,6 @@ export function CornerMenu(props: { menu: CtxMenu }) {
                   <span class="check" />
                   {t('common.remove')}
                 </button>
-                <div class="ctx-sep" />
-                <button class="ctx-item" onClick={run(() => openInNewTab(m.url ?? ''))}>
-                  <span class="check" />
-                  {t('ctx.openNewTab')}
-                </button>
               </>
             )}
           </Show>
