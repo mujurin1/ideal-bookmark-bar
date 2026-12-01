@@ -13,6 +13,7 @@ import {
   type ImageData,
 } from './backupPure';
 import { favoritesForBackup, replaceFavorites } from './favorites';
+import { cornerForBackup, replaceCorner } from './corner';
 import { fontState } from './font';
 import { layoutForBackup, suspendPersistence } from './layout';
 import { ntpState } from './ntp';
@@ -38,6 +39,7 @@ export async function collectBackup(): Promise<BackupData> {
     ntp: plain(ntpState) as unknown as Record<string, unknown>,
     lang: langSetting(),
     favorites: favoritesForBackup(),
+    corner: cornerForBackup(),
   };
   if (bgState.theme) data.theme = plain(bgState.theme) as unknown as Record<string, unknown>;
   const bgImage = bgState.settings.source === 'idb' ? await blobToImage(imgs.bg) : undefined;
@@ -88,6 +90,7 @@ export async function importBackupFile(file: File): Promise<void> {
     attrib: data.attribImage ? imageToBlob(data.attribImage) : undefined,
   });
   if (data.favorites) await replaceFavorites(data.favorites);
+  if (data.corner) await replaceCorner(data.corner);
 
   sessionStorage.setItem(TOAST_KEY, '1');
   location.reload();

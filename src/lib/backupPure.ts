@@ -1,6 +1,7 @@
 // 全データの書き出し / 読み込みの形式・検証・旧形式の変換（純粋関数）
 import { isLangSetting, type LangSetting, type MessageKey } from '../i18n/core';
 import { sanitizeFav, type FavData } from './favPure';
+import { sanitizeCorner, type CornerItem } from './cornerPure';
 import { sanitizeDecors, sanitizeLayouts, type Decor, type FolderLayout } from './repair';
 
 export const BACKUP_FORMAT = 'ideal-bookmark-bar';
@@ -26,6 +27,8 @@ export interface BackupData {
   ntp?: Record<string, unknown>;
   lang?: LangSetting;
   favorites?: FavData;
+  /** 右上のリンク置き場 */
+  corner?: CornerItem[];
 }
 
 export interface BackupFile {
@@ -58,6 +61,7 @@ export function sanitizeBackupData(d: Record<string, unknown>): BackupData {
   if (isObj(d.ntp)) out.ntp = d.ntp;
   if (isLangSetting(d.lang)) out.lang = d.lang;
   if (isObj(d.favorites)) out.favorites = sanitizeFav(d.favorites);
+  if (Array.isArray(d.corner)) out.corner = sanitizeCorner(d.corner);
   return out;
 }
 
@@ -112,6 +116,7 @@ export function summarizeBackup(d: BackupData): { key: MessageKey; n?: number }[
   if (d.ntp) out.push({ key: 'import.ntp' });
   if (d.lang) out.push({ key: 'import.lang' });
   if (d.favorites) out.push({ key: 'import.favorites', n: d.favorites.items.length });
+  if (d.corner) out.push({ key: 'import.corner', n: d.corner.length });
   return out;
 }
 

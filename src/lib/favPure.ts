@@ -75,7 +75,6 @@ export function sanitizeFav(v: unknown): FavData {
 // favorites（{ v, n }）と favorites_0 .. favorites_{n-1}（文字列の断片）に保存する。
 
 export const SYNC_KEY = 'favorites';
-const PART_PREFIX = `${SYNC_KEY}_`;
 /** 1 断片の上限（キー名や JSON のエスケープを見込んで 8192 より小さめ） */
 export const PART_BUDGET = 7000;
 
@@ -100,30 +99,47 @@ export function splitString(s: string, budget = PART_BUDGET): string[] {
   return parts;
 }
 
-/** 保存するアイテム（set に渡す）と、消すべき古い断片のキー */
-export function toSyncItems(data: FavData, existingKeys: readonly string[] = [], budget = PART_BUDGET) {
-  const parts = splitString(JSON.stringify(data), budget);
-  const items: Record<string, unknown> = { [SYNC_KEY]: { v: 1, n: parts.length } };
-  parts.forEach((p, i) => (items[`${PART_PREFIX}${i}`] = p));
-  const remove = existingKeys.filter((k) => k.startsWith(PART_PREFIX) && !(k in items));
+/**
+ * key（{ v, n }）と key_0 .. key_{n-1}（JSON 文字列の断片）に分けて保存するアイテムと、消すべき古い断片のキー。
+ * お気に入り（favorites）と右上のリンク（corner）で共通。
+ */
+export function toSyncItemsFor(key: string, value: unknown, existingKeys: readonly string[] = [], budget = PART_BUDGET) {
+  const prefix = `${key}_`;
+  const parts = splitString(JSON.stringify(value), budget);
+  const items: Record<string, unknown> = { [key]: { v: 1, n: parts.length } };
+  parts.forEach((p, i) => (items[`${prefix}${i}`] = p));
+  const remove = existingKeys.filter((k) => k.startsWith(prefix) && !(k in items));
   return { items, remove };
 }
 
-/** storage.sync から読んだアイテムを戻す。壊れていれば null */
-export function fromSyncItems(all: Record<string, unknown>): FavData | null {
-  const meta = all[SYNC_KEY] as { v?: number; n?: number } | undefined;
+/** toSyncItemsFor で保存した値を戻す（JSON をパースしただけの値）。無い・壊れていれば null */
+export function fromSyncItemsFor(key: string, all: Record<string, unknown>): unknown {
+  const meta = all[key] as { v?: number; n?: number } | undefined;
   if (!meta || typeof meta.n !== 'number') return null;
   let json = '';
   for (let i = 0; i < meta.n; i++) {
-    const p = all[`${PART_PREFIX}${i}`];
+    const p = all[`${key}_${i}`];
     if (typeof p !== 'string') return null;
     json += p;
   }
   try {
-    return sanitizeFav(JSON.parse(json));
+    return JSON.parse(json) as unknown;
   } catch {
     return null;
   }
 }
 
-export const isFavKey = (k: string) => k === SYNC_KEY || k.startsWith(PART_PREFIX);
+export const isSyncKeyOf = (key: string, k: string) => k === key || k.startsWith(`${key}_`);
+
+/** 保存するアイテム（set に渡す）と、消すべき古い断片のキー */
+export function toSyncItems(data: FavData, existingKeys: readonly string[] = [], budget = PART_BUDGET) {
+  return toSyncItemsFor(SYNC_KEY, data, existingKeys, budget);
+}
+
+/** storage.sync から読んだアイテムを戻す。壊れていれば null */
+export function fromSyncItems(all: Record<string, unknown>): FavData | null {
+  const v = fromSyncItemsFor(SYNC_KEY, all);
+  return v === null ? null : sanitizeFav(v);
+}
+
+export const isFavKey = (k: string) => isSyncKeyOf(SYNC_KEY, k);

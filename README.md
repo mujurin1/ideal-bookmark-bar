@@ -46,16 +46,20 @@ Turn off **Show bookmarks bar** in Chrome's menu → Bookmarks and lists (`Ctrl+
 - **Shortcuts**: choose **Most visited sites** or **My shortcuts**.
   - Most visited sites: right-click for **Don't show** and **Add to my shortcuts**. Hidden sites can be restored in Settings.
   - My shortcuts: add with **+**, edit or remove with right-click, reorder by dragging. They are synced to your other computers with Chrome sync.
+- **Top-right links**: where Chrome's New Tab page shows "Gmail  Images  ⋮⋮⋮", you can place your own links and groups (Gmail, Images and a Google apps group are there at first).
+  - Each link can show its name, its icon or both (right-click). A group is a ⋮⋮⋮ button that opens a panel of its links.
+  - Drag a bookmark, a shortcut tile or a link from another window onto this area to add it (the bookmark itself stays where it is). Hover over a group to open it and drop inside.
+  - Drag to reorder or to move links into and out of groups. Right-click an empty spot to add a link or a group. Synced with Chrome sync.
 
 ### Settings (⚙ at the bottom right)
 
 - **Appearance**: language; theme (pick a Chrome theme's folder to import its background image and colors); background image (file, drag and drop, `Ctrl+V` or URL); text (font and size)
-- **Page**: today's logo, search box, shortcuts
+- **Page**: today's logo, top-right links, search box, shortcuts
 - **Data**: export / import all data
 
 ## Backup and moving to another computer
 
-Settings → Data → **Export** saves all data of this extension (layout, highlight colors, background image, theme, text, page settings, shortcuts and language) to one JSON file.
+Settings → Data → **Export** saves all data of this extension (layout, highlight colors, background image, theme, text, page settings, shortcuts, top-right links and language) to one JSON file.
 **Import…** shows what the file contains and overwrites those items.
 
 Your bookmarks themselves are not included. When moving to another computer, bring your bookmarks first (for example with Chrome sync), then import.

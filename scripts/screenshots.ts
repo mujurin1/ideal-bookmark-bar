@@ -17,7 +17,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium, type BrowserContext, type Page } from 'playwright';
-import { toSyncItems } from '../src/lib/favPure.ts';
+import { toSyncItems, toSyncItemsFor } from '../src/lib/favPure.ts';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DIST = join(ROOT, 'dist');
@@ -52,14 +52,18 @@ interface Names {
   docs: string;
   readLater: string;
   copy: string;
+  images: string;
+  apps: string;
+  /** Google アプリのグループの中身の名前（GOOGLE_DEMO と同じ順） */
+  appNames: string[];
 }
 
 const NAMES: Record<Lang, Names> = {
-  ja: { work: '仕事', dev: '開発ツール', videos: '動画', news: 'ニュース', shopping: '買い物', archive: 'アーカイブ', other: '旅行', pinned: 'よく使う', cloud: 'クラウド', docs: 'ドキュメント', readLater: 'あとで読む', copy: 'ブックマークバーを、思いどおりのレイアウトに' },
-  en: { work: 'Work', dev: 'Dev tools', videos: 'Videos', news: 'News', shopping: 'Shopping', archive: 'Archive', other: 'Travel', pinned: 'Daily', cloud: 'Cloud', docs: 'Docs', readLater: 'Read later', copy: 'Lay out your bookmarks bar the way you want' },
-  zh_CN: { work: '工作', dev: '开发工具', videos: '视频', news: '新闻', shopping: '购物', archive: '归档', other: '旅行', pinned: '常用', cloud: '云服务', docs: '文档', readLater: '稍后阅读', copy: '随心布局你的书签栏' },
-  zh_TW: { work: '工作', dev: '開發工具', videos: '影片', news: '新聞', shopping: '購物', archive: '封存', other: '旅遊', pinned: '常用', cloud: '雲端', docs: '文件', readLater: '稍後閱讀', copy: '隨心排列你的書籤列' },
-  ko: { work: '업무', dev: '개발 도구', videos: '동영상', news: '뉴스', shopping: '쇼핑', archive: '보관함', other: '여행', pinned: '자주 씀', cloud: '클라우드', docs: '문서', readLater: '나중에 읽기', copy: '북마크바를 원하는 대로 배치하세요' },
+  ja: { work: '仕事', dev: '開発ツール', videos: '動画', news: 'ニュース', shopping: '買い物', archive: 'アーカイブ', other: '旅行', pinned: 'よく使う', cloud: 'クラウド', docs: 'ドキュメント', readLater: 'あとで読む', copy: 'ブックマークバーを、思いどおりのレイアウトに', images: '画像', apps: 'Google アプリ', appNames: ['マップ', 'YouTube', 'Gmail', 'ドライブ', 'カレンダー', '翻訳', 'フォト', 'ニュース', 'Keep'] },
+  en: { work: 'Work', dev: 'Dev tools', videos: 'Videos', news: 'News', shopping: 'Shopping', archive: 'Archive', other: 'Travel', pinned: 'Daily', cloud: 'Cloud', docs: 'Docs', readLater: 'Read later', copy: 'Lay out your bookmarks bar the way you want', images: 'Images', apps: 'Google apps', appNames: ['Maps', 'YouTube', 'Gmail', 'Drive', 'Calendar', 'Translate', 'Photos', 'News', 'Keep'] },
+  zh_CN: { work: '工作', dev: '开发工具', videos: '视频', news: '新闻', shopping: '购物', archive: '归档', other: '旅行', pinned: '常用', cloud: '云服务', docs: '文档', readLater: '稍后阅读', copy: '随心布局你的书签栏', images: '图片', apps: 'Google 应用', appNames: ['地图', 'YouTube', 'Gmail', '云端硬盘', '日历', '翻译', '相册', '新闻', 'Keep'] },
+  zh_TW: { work: '工作', dev: '開發工具', videos: '影片', news: '新聞', shopping: '購物', archive: '封存', other: '旅遊', pinned: '常用', cloud: '雲端', docs: '文件', readLater: '稍後閱讀', copy: '隨心排列你的書籤列', images: '圖片', apps: 'Google 應用程式', appNames: ['地圖', 'YouTube', 'Gmail', '雲端硬碟', '日曆', '翻譯', '相簿', '新聞', 'Keep'] },
+  ko: { work: '업무', dev: '개발 도구', videos: '동영상', news: '뉴스', shopping: '쇼핑', archive: '보관함', other: '여행', pinned: '자주 씀', cloud: '클라우드', docs: '문서', readLater: '나중에 읽기', copy: '북마크바를 원하는 대로 배치하세요', images: '이미지', apps: 'Google 앱', appNames: ['지도', 'YouTube', 'Gmail', '드라이브', '캘린더', '번역', '포토', '뉴스', 'Keep'] },
 };
 
 type Site = [title: string, url: string];
@@ -109,7 +113,21 @@ const S = {
   figma: ['Figma', 'https://www.figma.com/'],
 } satisfies Record<string, Site>;
 
-const ALL_URLS = [...new Set(Object.values(S).map((s) => s[1]))];
+/** 右上の「Google アプリ」のグループの中身（NAMES.appNames と同じ順） */
+const GOOGLE_DEMO = [
+  'https://www.google.com/maps',
+  'https://www.youtube.com/',
+  // Gmail・ドライブ・カレンダー・Keep は、ログインしていないプロファイルではファビコンが共通の G になる
+  'https://mail.google.com/mail/',
+  'https://drive.google.com/',
+  'https://calendar.google.com/',
+  'https://translate.google.com/',
+  'https://photos.google.com/',
+  'https://news.google.com/',
+  'https://keep.google.com/',
+];
+
+const ALL_URLS = [...new Set([...Object.values(S).map((s) => s[1]), ...GOOGLE_DEMO, 'https://www.google.com/imghp'])];
 
 // ---------------------------------------------------------------------------------------------
 // 画像の生成（背景・アイコン）
@@ -268,8 +286,21 @@ async function setupDemo(page: Page, lang: Lang, bg: Backdrop) {
     hidden: [],
   }).items;
 
+  // 右上のリンク：文字 2 つ（Gmail・画像）＋アイコン 1 つ（GitHub）＋ Google アプリのグループ
+  const corner = toSyncItemsFor('corner', [
+    { id: 'c-gmail', kind: 'link', title: 'Gmail', url: 'https://mail.google.com/mail/', display: 'text' },
+    { id: 'c-images', kind: 'link', title: n.images, url: 'https://www.google.com/imghp', display: 'text' },
+    { id: 'c-github', kind: 'link', title: 'GitHub', url: S.github[1], display: 'icon' },
+    {
+      id: 'c-apps',
+      kind: 'group',
+      title: n.apps,
+      items: GOOGLE_DEMO.map((url, i) => ({ id: `c-app${i}`, kind: 'link', title: n.appNames[i], url, display: 'both' })),
+    },
+  ]).items;
+
   await page.evaluate(
-    async ({ ids, n, lang, favorites }) => {
+    async ({ ids, n, lang, favorites, corner }) => {
       await chrome.storage.local.set({
         lang,
         layout: {
@@ -293,8 +324,9 @@ async function setupDemo(page: Page, lang: Lang, bg: Backdrop) {
         },
       });
       await chrome.storage.sync.set(favorites);
+      await chrome.storage.sync.set(corner);
     },
-    { ids, n, lang, favorites },
+    { ids, n, lang, favorites, corner },
   );
 
   // 背景：テーマのフォルダが指定されていれば、拡張の「テーマから取り込む」と同じ入力から読み込む（読むだけ）。
@@ -415,14 +447,17 @@ async function shootScenes(ctx: BrowserContext, lang: Lang, bg: Backdrop, dir: s
   await page.keyboard.press('Escape');
   await page.mouse.up();
 
-  // 4. 検索バーとお気に入り（パネルは閉じる）
+  // 4. 検索バーとお気に入り（パネルは閉じる）＋右上の Google アプリのグループを開いた状態
   await closeAll();
+  await page.click('.corner-group-btn');
+  await page.waitForSelector('.corner-panel');
   await page.locator('.favorites a.fav-tile').nth(2).hover();
   await settle(page);
   await shoot(page, join(dir, '4-search-shortcuts.png'));
 
   // 5. 設定（外観タブ。言語の選択が見える）
   await closeAll();
+  await page.mouse.click(40, 700); // 右上のグループのパネルを閉じる
   await page.click('.fab-btn');
   await page.waitForSelector('.settings');
   await settle(page);

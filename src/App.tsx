@@ -5,6 +5,9 @@ import { BookmarkBar } from './components/BookmarkBar';
 import { ContextMenus } from './components/ContextMenus';
 import { DragLayer } from './components/DragLayer';
 import { MenuStack } from './components/Flyout';
+import { Corner } from './components/Corner';
+import { addCornerLink } from './lib/corner';
+import { cornerHover, cornerHoverEnd, cornerTargetAt } from './lib/cornerDrop';
 import { NtpMain } from './components/NtpMain';
 import { GearIcon } from './components/Icons';
 import { Settings } from './components/Settings';
@@ -15,6 +18,23 @@ import { clearSelection, closeAllMenus, closeMenusFrom, closePopovers, hasPopove
 
 const isEditable = (t: EventTarget | null) =>
   t instanceof Element && !!t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
+
+/** 画像らしい URL か（拡張子で判定） */
+const looksLikeImageUrl = (u: string) => /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(new URL(u).pathname);
+
+/** ドロップされたリンク（text/uri-list か text/plain の URL。名前は text/html のリンクの文字があれば使う） */
+function droppedLink(dt: DataTransfer): { url: string; title: string } | null {
+  const uri =
+    dt
+      .getData('text/uri-list')
+      .split(/\r?\n/)
+      .find((l) => l && !l.startsWith('#')) ?? dt.getData('text/plain').trim();
+  if (!uri || /\s/.test(uri)) return null;
+  let title = '';
+  const html = dt.getData('text/html');
+  if (html) title = new DOMParser().parseFromString(html, 'text/html').querySelector('a')?.textContent?.trim() ?? '';
+  return { url: uri, title };
+}
 
 async function setBgFrom(fn: () => Promise<void>) {
   try {
@@ -45,6 +65,8 @@ export function App() {
       const t = e.target as Element | null;
       if (!t?.closest) return;
       if (t.closest('.popover, .ctx-menu, .title-input')) return;
+      // 右上のグループのパネルは、外側を押したら閉じる
+      if (ui.cornerOpen && !t.closest('.corner-panel, .corner-group-btn')) setUi('cornerOpen', null);
       // 選択外を押したら選択を解除（選択中の項目なら、ドラッグや範囲メニューのために残す）
       if (ui.selection) {
         const id = t.closest<HTMLElement>('.item-wrap')?.dataset.id;
@@ -73,6 +95,7 @@ export function App() {
       if (e.key !== 'Escape') return;
       if (ui.renaming) setUi('renaming', null); // 名前の変更を取り消し（入力欄側で確定しないよう印を付け済み）
       else if (hasPopover()) closePopovers();
+      else if (ui.cornerOpen) setUi('cornerOpen', null);
       else if (ui.selection) clearSelection();
       else if (ui.menus.length) closeMenusFrom(ui.menus.length - 1);
       else if (ui.settingsOpen) setUi('settingsOpen', false);
@@ -93,17 +116,43 @@ export function App() {
       const types = Array.from(e.dataTransfer?.types ?? []);
       return types.includes('Files') || types.includes('text/uri-list');
     };
+    /** 外部からのリンクのドラッグ（右上の置き場へ追加する） */
+    const hasUrl = (e: DragEvent) => {
+      const types = Array.from(e.dataTransfer?.types ?? []);
+      return !types.includes('Files') && (types.includes('text/uri-list') || types.includes('text/plain'));
+    };
     const onDragOver = (e: DragEvent) => {
+      // 右上の置き場の上では、背景の設定よりリンクの追加を優先する
+      const ct = hasUrl(e) ? cornerTargetAt(e.clientX, e.clientY, 'link') : undefined;
+      if (ct !== undefined) {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = ct ? 'copy' : 'none';
+        cornerHover(ct);
+        if (ui.dragOver) setUi('dragOver', false);
+        return;
+      }
+      cornerHoverEnd();
       if (!acceptsDrop(e)) return;
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
       if (!ui.dragOver) setUi('dragOver', true);
     };
     const onDragLeave = (e: DragEvent) => {
-      if (!e.relatedTarget) setUi('dragOver', false);
+      if (!e.relatedTarget) {
+        setUi('dragOver', false);
+        cornerHoverEnd();
+      }
     };
     const onDrop = (e: DragEvent) => {
       setUi('dragOver', false);
+      const ct = hasUrl(e) ? cornerTargetAt(e.clientX, e.clientY, 'link') : undefined;
+      cornerHoverEnd();
+      if (ct !== undefined) {
+        e.preventDefault();
+        const link = droppedLink(e.dataTransfer!);
+        if (ct && link) addCornerLink(link.title, link.url, ct.loc, 'icon');
+        return;
+      }
       if (!acceptsDrop(e)) return;
       e.preventDefault();
       const dt = e.dataTransfer!;
@@ -113,7 +162,8 @@ export function App() {
         .getData('text/uri-list')
         .split(/\r?\n/)
         .find((l) => l && !l.startsWith('#'));
-      if (uri && /^https?:/i.test(uri)) return void setBgFrom(() => setBgImageUrl(uri));
+      // 画像の URL のときだけ背景にする（普通のリンクを落としても背景にしない）
+      if (uri && /^https?:/i.test(uri) && looksLikeImageUrl(uri)) return void setBgFrom(() => setBgImageUrl(uri));
       toast(t('app.notImage'));
     };
 
@@ -142,6 +192,7 @@ export function App() {
       <Background />
       <BookmarkBar />
       <NtpMain />
+      <Corner />
       <MenuStack />
       <ContextMenus />
       <DragLayer />

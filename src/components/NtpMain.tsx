@@ -5,6 +5,8 @@ import { favState, moveFav, visibleTopSites, type FavItem } from '../lib/favorit
 import { doodleCache } from '../lib/doodle';
 import { fitSize, GOOGLE_LOGO } from '../lib/doodlePure';
 import { ntpState } from '../lib/ntp';
+import { addCornerLink, type CornerLoc } from '../lib/corner';
+import { cornerHover, cornerHoverEnd, cornerTargetAt } from '../lib/cornerDrop';
 import { clearSelection, closePopovers, setUi, toast, ui } from '../lib/ui';
 import { Favicon } from './Favicon';
 import { handleLinkAuxClick, handleLinkClick } from './linkHandlers';
@@ -69,12 +71,15 @@ function SearchBox() {
 // ---- タイルの並べ替え（自分で登録したリストだけ） ----
 const [dragState, setDragState] = createSignal<{ id: string; line: { left: number; top: number; height: number } | null } | null>(null);
 
-function startTileDrag(e: PointerEvent, id: string) {
+/** タイルのドラッグ。自分で登録したタイル（id あり）は並べ替え、どのタイルも右上の置き場にはコピーできる */
+function startTileDrag(e: PointerEvent, tile: { id?: string; title: string; url: string }) {
   if (e.button !== 0) return;
+  const id = tile.id ?? tile.url;
   const sx = e.clientX;
   const sy = e.clientY;
   let dragging = false;
   let index: number | null = null;
+  let cornerLoc: CornerLoc | null = null;
 
   const target = (x: number, y: number) => {
     const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('.fav-tile[data-fav-index]');
@@ -103,7 +108,17 @@ function startTileDrag(e: PointerEvent, id: string) {
       closePopovers();
       document.documentElement.classList.add('dragging');
     }
-    const t = target(ev.clientX, ev.clientY);
+    const ct = cornerTargetAt(ev.clientX, ev.clientY, 'link');
+    if (ct !== undefined) {
+      cornerHover(ct);
+      cornerLoc = ct?.loc ?? null;
+      index = null;
+      setDragState({ id, line: null });
+      return;
+    }
+    cornerHoverEnd();
+    cornerLoc = null;
+    const t = tile.id ? target(ev.clientX, ev.clientY) : null;
     index = t?.index ?? null;
     setDragState({ id, line: t?.line ?? null });
   };
@@ -114,7 +129,9 @@ function startTileDrag(e: PointerEvent, id: string) {
     document.removeEventListener('keydown', key, true);
     document.documentElement.classList.remove('dragging');
     setDragState(null);
-    if (commit && dragging && index !== null) moveFav(id, index);
+    cornerHoverEnd();
+    if (commit && dragging && cornerLoc) addCornerLink(tile.title, tile.url, cornerLoc, 'icon');
+    else if (commit && dragging && index !== null && tile.id) moveFav(tile.id, index);
   };
   const up = () => {
     if (dragging) {
@@ -157,7 +174,7 @@ function Tile(props: { url: string; title: string; kind: 'fav' | 'top'; id?: str
       onClick={(e) => handleLinkClick(e, props.url)}
       onAuxClick={(e) => handleLinkAuxClick(e, props.url)}
       onPointerDown={(e) => {
-        if (props.id) startTileDrag(e, props.id);
+        startTileDrag(e, { id: props.id, title: props.title, url: props.url });
       }}
       onContextMenu={(e) => {
         e.preventDefault();

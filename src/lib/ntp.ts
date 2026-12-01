@@ -9,6 +9,8 @@ export interface NtpSettings {
   fav: { show: boolean; source: 'top' | 'mine'; max: number; cols: number };
   /** 今日の Google ロゴ。fallback = Doodle が無い日の表示 */
   logo: { show: boolean; fallback: 'google' | 'none' };
+  /** 右上のリンク置き場 */
+  corner: { show: boolean };
   /** 設定パネルで最後に開いていたタブ */
   settingsTab: SettingsTab;
 }
@@ -17,6 +19,7 @@ const DEFAULT_NTP: NtpSettings = {
   search: { show: true, position: 'center' },
   fav: { show: true, source: 'top', max: 10, cols: 5 },
   logo: { show: true, fallback: 'google' },
+  corner: { show: true },
   settingsTab: 'look',
 };
 
@@ -33,6 +36,7 @@ export function sanitizeNtp(v: unknown): NtpSettings {
   const s = o.search ?? {};
   const f = o.fav ?? {};
   const l = o.logo ?? {};
+  const c = o.corner ?? {};
   return {
     search: {
       show: typeof s.show === 'boolean' ? s.show : DEFAULT_NTP.search.show,
@@ -48,6 +52,7 @@ export function sanitizeNtp(v: unknown): NtpSettings {
       show: typeof l.show === 'boolean' ? l.show : DEFAULT_NTP.logo.show,
       fallback: l.fallback === 'none' ? 'none' : 'google',
     },
+    corner: { show: typeof c.show === 'boolean' ? c.show : DEFAULT_NTP.corner.show },
     settingsTab: (SETTINGS_TABS as readonly unknown[]).includes(o.settingsTab) ? (o.settingsTab as SettingsTab) : 'look',
   };
 }
@@ -76,6 +81,11 @@ export function updateFavSettings(patch: Partial<NtpSettings['fav']>) {
 
 export function updateLogo(patch: Partial<NtpSettings['logo']>) {
   setState('logo', patch);
+  save();
+}
+
+export function updateCornerSettings(patch: Partial<NtpSettings['corner']>) {
+  setState('corner', patch);
   save();
 }
 

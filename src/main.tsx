@@ -6,6 +6,7 @@ import { initFont } from './lib/font';
 import { initFavorites } from './lib/favorites';
 import { initLayout } from './lib/layout';
 import { initNtp } from './lib/ntp';
+import { initCorner } from './lib/corner';
 import { initDoodle } from './lib/doodle';
 import { initI18n, t } from './i18n';
 import { takeImportedFlag } from './lib/backup';
@@ -21,7 +22,7 @@ async function boot() {
 
   // 言語を先に決める（フォントの既定や、各 store のお知らせの文言に使う）
   await initI18n().catch(console.error);
-  const results = await Promise.allSettled([initBookmarks(), initLayout(), initFont(), initNtp(), initFavorites()]);
+  const results = await Promise.allSettled([initBookmarks(), initLayout(), initFont(), initNtp(), initFavorites(), initCorner()]);
   results.forEach((r) => r.status === 'rejected' && console.error(r.reason));
   // 背景は描画をブロックしない
   initBackground().catch(console.error);

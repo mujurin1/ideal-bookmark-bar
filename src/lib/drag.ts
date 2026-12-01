@@ -3,6 +3,8 @@
 // ドラッグ元の要素がパネルごと閉じても続けられる。
 import { BAR_ID, bm, OTHER_ID } from './bookmarks';
 import { moveBookmark, moveRange } from './layout';
+import { addCornerLink } from './corner';
+import { cornerHover, cornerHoverEnd, cornerTargetAt, type CornerTarget } from './cornerDrop';
 import { t as tr } from '../i18n';
 import { insertIndex } from './ops';
 import {
@@ -29,7 +31,9 @@ type DropTarget =
   /** フォルダの中（末尾）へ。重ねたまま待つと open でそのフォルダを開く */
   | { kind: 'into'; folderId: string; open: () => void }
   /** 落とせないが、重ねたまま待つと開くもの（» ボタン） */
-  | { kind: 'hover'; key: string; open: () => void };
+  | { kind: 'hover'; key: string; open: () => void }
+  /** 右上のリンク置き場（ブックマークはコピーするだけで移動しない） */
+  | { kind: 'corner'; ct: CornerTarget };
 
 interface Pending {
   /** つかんだ項目 */
@@ -191,6 +195,18 @@ function clearDwell() {
 }
 
 function update(x: number, y: number, dragIds: readonly string[]) {
+  // 右上のリンク置き場：URL のある 1 件のブックマークだけ受け付ける（フォルダや範囲選択は線を出さない）
+  const ct = cornerTargetAt(x, y, 'link');
+  if (ct !== undefined) {
+    const id = dragIds[0];
+    const ok = dragIds.length === 1 && !pending?.fromSelection && !!bm.nodes[id]?.url && !!ct;
+    cornerHover(ok ? ct : null);
+    target = ok ? { kind: 'corner', ct: ct! } : null;
+    setUi('drag', { x, y, line: null, intoFolder: null });
+    clearDwell();
+    return;
+  }
+  cornerHoverEnd();
   target = computeTarget(x, y, dragIds);
   setUi('drag', {
     x,
@@ -199,7 +215,7 @@ function update(x: number, y: number, dragIds: readonly string[]) {
     intoFolder: target?.kind === 'into' ? target.folderId : null,
   });
   // フォルダや » に重ねたまま待つと開く
-  if (target && target.kind !== 'insert') {
+  if (target && target.kind !== 'insert' && target.kind !== 'corner') {
     const key = target.kind === 'into' ? target.folderId : target.key;
     if (dwell?.key !== key) {
       clearDwell();
@@ -262,6 +278,7 @@ function onKey(e: KeyboardEvent) {
 }
 
 function end() {
+  cornerHoverEnd();
   pending = null;
   dragging = false;
   target = null;
@@ -296,6 +313,10 @@ export function startItemPointer(e: PointerEvent, id: string, folderId: string) 
 
 async function drop(p: Pending, t: Exclude<DropTarget, { kind: 'hover' }>) {
   const node = bm.nodes[p.id];
+  if (t.kind === 'corner') {
+    if (node?.url) addCornerLink(node.title, node.url, t.ct.loc, 'icon');
+    return;
+  }
   const srcFolder = node?.parentId;
   if (!node || !srcFolder) return;
   const dstFolder = t.folderId;

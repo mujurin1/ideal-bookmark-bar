@@ -28,6 +28,10 @@ const sample: BackupData = {
   ntp: { search: { show: true, position: 'top' } },
   lang: 'ko',
   favorites: { items: [{ id: 'a', title: 'A', url: 'https://a.example/' }], hidden: ['https://h.example/'] },
+  corner: [
+    { id: 'c1', kind: 'link', title: 'Gmail', url: 'https://mail.google.com/mail/', display: 'text' },
+    { id: 'c2', kind: 'group', title: 'Apps', items: [{ id: 'c3', kind: 'link', title: 'Maps', url: 'https://www.google.com/maps', display: 'both' }] },
+  ],
 };
 
 test('新形式：書き出したものをそのまま読み込める', () => {
@@ -79,6 +83,7 @@ test('summarizeBackup：確認ダイアログの項目と件数', () => {
     { key: 'import.ntp' },
     { key: 'import.lang' },
     { key: 'import.favorites', n: 1 },
+    { key: 'import.corner', n: 2 },
   ]);
   assert.deepEqual(summarizeBackup({}), []);
 });

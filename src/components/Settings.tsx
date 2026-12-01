@@ -18,7 +18,7 @@ import {
 import { downloadBackup, importBackupFile } from '../lib/backup';
 import { copyFromTopSites, favState, loadTopSites, unhideAll } from '../lib/favorites';
 import { FONT_PRESETS, FONT_SIZES, fontState, resetFont, updateFont } from '../lib/font';
-import { ntpState, setSettingsTab, SETTINGS_TABS, updateFavSettings, updateLogo, updateSearch, type SettingsTab } from '../lib/ntp';
+import { ntpState, setSettingsTab, SETTINGS_TABS, updateCornerSettings, updateFavSettings, updateLogo, updateSearch, type SettingsTab } from '../lib/ntp';
 import { setUi, toast } from '../lib/ui';
 
 const CUSTOM = '__custom__';
@@ -335,6 +335,18 @@ function ViewSettings() {
             <option value="google">{t('settings.logoGoogle')}</option>
             <option value="none">{t('settings.logoNone')}</option>
           </select>
+        </div>
+      </section>
+      <section>
+        <div class="sec-head">
+          <h3>{t('settings.corner')}</h3>
+        </div>
+        <div class="srow">
+          <span class="slabel">{t('settings.show')}</span>
+          <label class="inline">
+            <input type="checkbox" checked={ntpState.corner.show} onChange={(e) => updateCornerSettings({ show: e.currentTarget.checked })} />
+            {t('settings.cornerShow')}
+          </label>
         </div>
       </section>
       <section>

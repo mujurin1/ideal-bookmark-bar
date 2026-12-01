@@ -74,6 +74,7 @@ lang  = 'en' | 'ja' | 'zh_CN' | 'zh_TW' | 'ko'                     // 無けれ�
 doodle = { date, fetchedAt, doodle }                               // 今日のロゴのキャッシュ（書き出しには含めない）
 // chrome.storage.sync
 favorites = { v, n }, favorites_0..n-1 = JSON 文字列の断片            // 自分のお気に入りと非表示リスト
+corner    = { v, n }, corner_0..n-1                                   // 右上のリンク置き場（link / group）
 ```
 
 区切りは「anchor の項目から次の区切りの直前まで」が 1 ブロック。フォルダを描画するたびに、
@@ -107,6 +108,7 @@ src/lib/rangeSelect.ts       右ドラッグでの範囲選択
 src/lib/history.ts           元に戻す / やり直す（undoPlan.ts が純粋関数）
 src/lib/background.ts        背景画像（IndexedDB）とテーマ取り込み
 src/lib/favorites.ts         お気に入り（favPure.ts が純粋関数）
+src/lib/corner.ts            右上のリンク置き場（cornerPure.ts が純粋関数、cornerDrop.ts がドロップ先の判定）
 src/lib/doodle.ts            今日のロゴ（doodlePure.ts が純粋関数）
 src/lib/backup.ts            全データの書き出し / 読み込み（backupPure.ts が純粋関数）
 src/lib/font.ts, ntp.ts      文字・表示の設定

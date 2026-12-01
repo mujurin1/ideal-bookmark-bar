@@ -20,17 +20,25 @@ import { BLOCK_MODES } from '../lib/repair';
 import { closePopovers, setUi, ui, type CtxMenu } from '../lib/ui';
 import { modeLabel } from './Block';
 import { Floating } from './Floating';
-import { FavEditor, FavMenu } from './FavMenus';
+import { CornerMenu, FavEditor, FavMenu } from './FavMenus';
 import { record } from '../lib/history';
 
 export function ContextMenus() {
   return (
     <>
       <Show when={ui.ctxMenu} keyed>
-        {(c) => (c.kind === 'fav' || c.kind === 'top' ? <FavMenu menu={c} /> : <ItemMenu menu={c} />)}
+        {(c) =>
+          c.kind === 'fav' || c.kind === 'top' ? (
+            <FavMenu menu={c} />
+          ) : c.kind === 'corner' || c.kind === 'cornerBlank' ? (
+            <CornerMenu menu={c} />
+          ) : (
+            <ItemMenu menu={c} />
+          )
+        }
       </Show>
       <Show when={ui.favEditor} keyed>
-        {(f) => <FavEditor x={f.x} y={f.y} id={f.id} />}
+        {(f) => <FavEditor x={f.x} y={f.y} id={f.id} target={f.target} loc={f.loc} />}
       </Show>
       <Show when={ui.blockEditor && !ui.blockEditor.titleOnly ? ui.blockEditor : null} keyed>
         {(b) => <BlockEditor x={b.x} y={b.y} folderId={b.folderId} first={b.first} />}
