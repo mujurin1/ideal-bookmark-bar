@@ -57,7 +57,7 @@ export function openSpecialUrl(url: string, newTab: boolean) {
 export function openBookmarkManager(folderId: string) {
   const url = `chrome://bookmarks/?id=${encodeURIComponent(folderId)}`;
   if (!isExtension()) {
-    console.info('[mock] ブックマークマネージャを開く:', url);
+    console.info('[mock] open bookmark manager:', url);
     return;
   }
   void chrome.tabs.create({ url });

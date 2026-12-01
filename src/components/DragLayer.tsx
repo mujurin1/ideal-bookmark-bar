@@ -1,5 +1,6 @@
 // ドラッグ中のプレビューと挿入位置の線
 import { Show } from 'solid-js';
+import { t } from '../i18n';
 import { bm, isFolder } from '../lib/bookmarks';
 import { ui } from '../lib/ui';
 import { Favicon } from './Favicon';
@@ -26,7 +27,7 @@ export function DragLayer() {
               </Show>
               <span>{node()?.title || node()?.url}</span>
               <Show when={d().ids.length > 1}>
-                <span class="drag-count">{d().ids.length} 件</span>
+                <span class="drag-count">{t('drag.count', { n: d().ids.length })}</span>
               </Show>
             </div>
           </>

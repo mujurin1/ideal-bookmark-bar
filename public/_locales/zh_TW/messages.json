@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "理想書籤列",
+    "description": "Extension name"
+  },
+  "appDesc": {
+    "message": "在新分頁上重現書籤列，並可將資料夾選單自由排列為清單、格狀或圖示。",
+    "description": "Extension description (max 132 characters)"
+  }
+}

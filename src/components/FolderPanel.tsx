@@ -1,5 +1,6 @@
 // フォルダの中身（ブロック分けして描画）。パネルとフライアウトの両方で使う
 import { createEffect, createMemo, For, Show, untrack } from 'solid-js';
+import { t } from '../i18n';
 import { bm } from '../lib/bookmarks';
 import { layoutState, repairFolder } from '../lib/layout';
 import { computeBlocks, type BlockSpec } from '../lib/repair';
@@ -41,7 +42,7 @@ export function FolderContent(props: {
   });
 
   return (
-    <Show when={children().length > 0} fallback={<div class="empty">（空）</div>}>
+    <Show when={children().length > 0} fallback={<div class="empty">{t('common.empty')}</div>}>
       <For each={blocks()}>
         {(b, i) => (
           <Block

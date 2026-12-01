@@ -1,5 +1,6 @@
 // バーから開くパネル（level 0）と、サブフォルダのフライアウト（level 1..）
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
+import { t } from '../i18n';
 import { BAR_ID, bm } from '../lib/bookmarks';
 import { layoutState, setFolderWidth } from '../lib/layout';
 import { closeMenusFrom, OVERFLOW_ID, scheduleHover, setUi, ui, type MenuEntry } from '../lib/ui';
@@ -70,7 +71,7 @@ function Popup(props: { entry: MenuEntry; level: number }) {
     const startX = e.clientX;
     const startW = el.offsetWidth;
     let w = startW;
-    beginRecord('パネル幅'); // ドラッグ 1 回で履歴 1 件
+    beginRecord('label.width'); // ドラッグ 1 回で履歴 1 件
     const move = (ev: PointerEvent) => {
       w = clamp(startW + ev.clientX - startX, 180, window.innerWidth - MARGIN * 2);
       setFolderWidth(id(), w, siblings(), false);
@@ -123,7 +124,7 @@ function Popup(props: { entry: MenuEntry; level: number }) {
       <Show when={!isOverflow()}>
         <div
           class="resize-handle"
-          title="ドラッグで幅を変更（ダブルクリックで自動に戻す）"
+          title={t('panel.resize')}
           onPointerDown={startResize}
           onDblClick={() => setFolderWidth(id(), undefined, siblings(), true)}
         />

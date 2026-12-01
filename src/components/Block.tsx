@@ -1,5 +1,6 @@
 // パネル内のブロック（iconRow / list / grid）と項目
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
+import { t, type MessageKey } from '../i18n';
 import { bm, isFolder } from '../lib/bookmarks';
 import { startItemPointer } from '../lib/drag';
 import { startRightPointer } from '../lib/rangeSelect';
@@ -23,11 +24,8 @@ import { RenameInput } from './RenameInput';
 import { ChevronRight, FolderIcon } from './Icons';
 import { handleLinkAuxClick, handleLinkClick, linkTooltip } from './linkHandlers';
 
-export const MODE_LABELS: Record<BlockMode, string> = {
-  iconRow: 'アイコン',
-  list: 'リスト',
-  grid: 'グリッド',
-};
+const MODE_KEYS: Record<BlockMode, MessageKey> = { iconRow: 'mode.iconRow', list: 'mode.list', grid: 'mode.grid' };
+export const modeLabel = (m: BlockMode) => t(MODE_KEYS[m]);
 
 interface BlockProps {
   folderId: string;
@@ -84,7 +82,7 @@ export function Block(props: BlockProps) {
           <Show when={brk()?.title}>
             <div
               class="block-header"
-              title={collapsed() ? 'クリックで展開' : 'クリックで折りたたむ'}
+              title={collapsed() ? t('block.expand') : t('block.collapse')}
               onClick={(e) => {
                 e.stopPropagation();
                 // このパネルより右に開いているフライアウトは閉じる
@@ -152,7 +150,7 @@ function TitleInput(props: { folderId: string; first: string; siblings: readonly
       ref={input}
       class="title-input"
       type="text"
-      placeholder="見出し（空にすると削除）"
+      placeholder={t('block.titlePlaceholder')}
       value={props.initial}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {

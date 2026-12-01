@@ -1,5 +1,6 @@
 import { createEffect, onCleanup, onMount, Show } from 'solid-js';
 import { Background } from './components/Background';
+import { t } from './i18n';
 import { BookmarkBar } from './components/BookmarkBar';
 import { ContextMenus } from './components/ContextMenus';
 import { DragLayer } from './components/DragLayer';
@@ -18,7 +19,7 @@ const isEditable = (t: EventTarget | null) =>
 async function setBgFrom(fn: () => Promise<void>) {
   try {
     await fn();
-    toast('背景画像を設定しました');
+    toast(t('app.bgSet'));
   } catch (e) {
     toast(e instanceof Error ? e.message : String(e));
   }
@@ -113,7 +114,7 @@ export function App() {
         .split(/\r?\n/)
         .find((l) => l && !l.startsWith('#'));
       if (uri && /^https?:/i.test(uri)) return void setBgFrom(() => setBgImageUrl(uri));
-      toast('画像ファイルではありません');
+      toast(t('app.notImage'));
     };
 
     const onResize = () => closeAllMenus();
@@ -151,14 +152,14 @@ export function App() {
         <button
           class="fab-btn"
           classList={{ on: ui.settingsOpen }}
-          title="設定"
+          title={t('common.settings')}
           onClick={() => setUi('settingsOpen', !ui.settingsOpen)}
         >
           <GearIcon size={20} />
         </button>
       </div>
       <Show when={ui.dragOver}>
-        <div class="drop-overlay">ドロップして背景画像に設定</div>
+        <div class="drop-overlay">{t('app.dropOverlay')}</div>
       </Show>
       <Show when={ui.toast}>
         <div class="toast">{ui.toast}</div>

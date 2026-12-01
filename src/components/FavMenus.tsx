@@ -1,5 +1,6 @@
 // お気に入りのタイルの右クリックメニューと、追加 / 編集ポップオーバー
 import { createSignal, Show } from 'solid-js';
+import { t } from '../i18n';
 import { isExtension, isSpecialUrl, openSpecialUrl } from '../lib/chromeApi';
 import { addFav, favState, hideSite, removeFav, updateFav } from '../lib/favorites';
 import { closePopovers, setUi, type CtxMenu } from '../lib/ui';
@@ -25,31 +26,31 @@ export function FavMenu(props: { menu: CtxMenu }) {
           <>
             <button class="ctx-item" onClick={run(() => hideSite(url))}>
               <span class="check" />
-              表示しない
+              {t('fav.hide')}
             </button>
             <button
               class="ctx-item"
               onClick={run(() => addFav(favState.top.find((s) => s.url === url)?.title ?? '', url))}
             >
               <span class="check" />
-              自分のお気に入りに追加
+              {t('fav.addToMine')}
             </button>
           </>
         }
       >
         <button class="ctx-item" onClick={() => setUi({ ctxMenu: null, favEditor: { x: m.x, y: m.y, id: m.id } })}>
           <span class="check" />
-          編集…
+          {t('fav.edit')}
         </button>
         <button class="ctx-item" onClick={run(() => removeFav(m.id))}>
           <span class="check" />
-          削除
+          {t('fav.remove')}
         </button>
       </Show>
       <div class="ctx-sep" />
       <button class="ctx-item" onClick={run(() => openInNewTab(url))}>
         <span class="check" />
-        新しいタブで開く
+        {t('ctx.openNewTab')}
       </button>
     </Floating>
   );
@@ -64,7 +65,7 @@ export function FavEditor(props: { x: number; y: number; id?: string }) {
     e.preventDefault();
     const ok = props.id ? updateFav(props.id, title(), url()) : addFav(title(), url());
     if (!ok) {
-      setError('URL を正しく入力してください');
+      setError(t('fav.badUrl'));
       return;
     }
     closePopovers();
@@ -72,13 +73,13 @@ export function FavEditor(props: { x: number; y: number; id?: string }) {
   return (
     <Floating x={props.x + 8} y={props.y + 8} class="popover fav-editor">
       <form onSubmit={submit}>
-        <div class="pop-title">{props.id ? 'お気に入りを編集' : 'お気に入りを追加'}</div>
+        <div class="pop-title">{props.id ? t('fav.editTitle') : t('fav.addTitle')}</div>
         <label class="field">
-          <span>名前</span>
-          <input type="text" placeholder="（空なら URL のホスト名）" value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />
+          <span>{t('fav.name')}</span>
+          <input type="text" placeholder={t('fav.namePlaceholder')} value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />
         </label>
         <label class="field">
-          <span>URL</span>
+          <span>{t('fav.url')}</span>
           <input
             type="text"
             placeholder="example.com"
@@ -95,10 +96,10 @@ export function FavEditor(props: { x: number; y: number; id?: string }) {
         </Show>
         <div class="pop-actions">
           <button type="button" onClick={closePopovers}>
-            キャンセル
+            {t('common.cancel')}
           </button>
           <button type="submit" class="primary">
-            {props.id ? '保存' : '追加'}
+            {props.id ? t('common.save') : t('common.add')}
           </button>
         </div>
       </form>

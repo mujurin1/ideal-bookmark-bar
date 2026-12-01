@@ -3,6 +3,7 @@
 // ドラッグ元の要素がパネルごと閉じても続けられる。
 import { BAR_ID, bm, OTHER_ID } from './bookmarks';
 import { moveBookmark, moveRange } from './layout';
+import { t as tr } from '../i18n';
 import { insertIndex } from './ops';
 import {
   cancelHover,
@@ -322,6 +323,6 @@ async function drop(p: Pending, t: Exclude<DropTarget, { kind: 'hover' }>) {
       blockAnchor: t.kind === 'insert' ? t.blockAnchor : null,
     });
   } catch (err) {
-    toast(`移動できませんでした: ${err instanceof Error ? err.message : String(err)}`);
+    toast(tr('move.failed', { msg: err instanceof Error ? err.message : String(err) }));
   }
 }

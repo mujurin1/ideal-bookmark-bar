@@ -5,6 +5,7 @@ import { batch } from 'solid-js';
 import { applyLocalOrder, refreshBookmarks } from './bookmarks';
 import type { Decor, FolderLayout } from './repair';
 import { clearSelection, toast } from './ui';
+import { t, type MessageKey } from '../i18n';
 import { involvedParents, planReplay, renamedIds, type BmOp } from './undoPlan';
 
 export type { BmOp } from './undoPlan';
@@ -53,7 +54,7 @@ interface Change<T> {
 }
 
 interface Entry {
-  label: string;
+  label: MessageKey;
   layouts: Record<string, Change<FolderLayout>>;
   decors: Record<string, Change<Decor>>;
   extras: Record<string, Change<unknown>>;
@@ -68,7 +69,7 @@ const redoStack: Entry[] = [];
 
 let tx: {
   depth: number;
-  label: string;
+  label: MessageKey;
   mergeKey?: string;
   before: Snap;
   ops: BmOp[];
@@ -81,7 +82,7 @@ let busy = false;
 // ---- 記録 ----
 
 /** 記録を始める。入れ子になったら外側の 1 件にまとめる */
-export function beginRecord(label: string, mergeKey?: string) {
+export function beginRecord(label: MessageKey, mergeKey?: string) {
   if (replaying || !access) return;
   if (tx) {
     tx.depth++;
@@ -110,7 +111,7 @@ export function commitRecord() {
 }
 
 /** 同期の操作を 1 件として記録する */
-export function record<T>(label: string, fn: () => T, mergeKey?: string): T {
+export function record<T>(label: MessageKey, fn: () => T, mergeKey?: string): T {
   beginRecord(label, mergeKey);
   try {
     return fn();
@@ -123,7 +124,7 @@ export function record<T>(label: string, fn: () => T, mergeKey?: string): T {
 const layoutKey = (l: FolderLayout | undefined) => (l ? JSON.stringify({ w: l.width ?? null, b: l.breaks }) : 'null');
 
 function finalize(
-  label: string,
+  label: MessageKey,
   mergeKey: string | undefined,
   before: Snap,
   after: Snap,
@@ -189,7 +190,7 @@ async function run(dir: 'undo' | 'redo') {
     if (!ok) return;
     from.pop();
     to.push(e);
-    toast(`${dir === 'undo' ? '元に戻しました' : 'やり直しました'}: ${e.label}`);
+    toast(t(dir === 'undo' ? 'undo.done' : 'redo.done', { label: t(e.label) }));
   } finally {
     busy = false;
   }
@@ -214,7 +215,7 @@ async function replay(e: Entry, dir: 'undo' | 'redo'): Promise<boolean> {
       plan = { ok: false, reason: 'not found' };
     }
     if (!plan.ok) {
-      toast(dir === 'undo' ? 'ほかで変更されたため元に戻せません' : 'ほかで変更されたためやり直せません');
+      toast(t(dir === 'undo' ? 'undo.conflict' : 'redo.conflict'));
       clearHistory();
       return false;
     }
@@ -251,7 +252,7 @@ async function replay(e: Entry, dir: 'undo' | 'redo'): Promise<boolean> {
     return true;
   } catch (err) {
     refreshBookmarks();
-    toast(`${dir === 'undo' ? '元に戻せませんでした' : 'やり直せませんでした'}: ${err instanceof Error ? err.message : String(err)}`);
+    toast(t(dir === 'undo' ? 'undo.failed' : 'redo.failed', { msg: err instanceof Error ? err.message : String(err) }));
     clearHistory();
     return false;
   } finally {

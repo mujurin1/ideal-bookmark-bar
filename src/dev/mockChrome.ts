@@ -8,8 +8,8 @@ const folder = (title: string, children: Raw[]): Raw => ({ title, children });
 
 const BAR: Raw[] = [
   link('Gmail', 'https://mail.google.com/'),
-  link('カレンダー', 'https://calendar.google.com/'),
-  folder('開発', [
+  link('Calendar', 'https://calendar.google.com/'),
+  folder('Dev', [
     link('GitHub', 'https://github.com/'),
     link('GitLab', 'https://gitlab.com/'),
     link('Stack Overflow', 'https://stackoverflow.com/'),
@@ -27,10 +27,10 @@ const BAR: Raw[] = [
     link('Cloud Run', 'https://console.cloud.google.com/run'),
     link('BigQuery', 'https://console.cloud.google.com/bigquery'),
     link('IAM', 'https://console.cloud.google.com/iam-admin'),
-    folder('ドキュメント', [
-      link('Cloud Run ドキュメント', 'https://cloud.google.com/run/docs'),
-      link('BigQuery ドキュメント', 'https://cloud.google.com/bigquery/docs'),
-      folder('さらに深い階層', [link('Pub/Sub', 'https://cloud.google.com/pubsub/docs'), link('GKE', 'https://cloud.google.com/kubernetes-engine/docs')]),
+    folder('Docs', [
+      link('Cloud Run docs', 'https://cloud.google.com/run/docs'),
+      link('BigQuery docs', 'https://cloud.google.com/bigquery/docs'),
+      folder('Deeper', [link('Pub/Sub', 'https://cloud.google.com/pubsub/docs'), link('GKE', 'https://cloud.google.com/kubernetes-engine/docs')]),
     ]),
     link('AWS Console', 'https://console.aws.amazon.com/'),
     link('Azure Portal', 'https://portal.azure.com/'),
@@ -38,23 +38,23 @@ const BAR: Raw[] = [
     link('Vercel', 'https://vercel.com/dashboard'),
     link('Netlify', 'https://app.netlify.com/'),
   ]),
-  folder('ニュース', [
-    link('NHK ニュース', 'https://www3.nhk.or.jp/news/'),
+  folder('News', [
+    link('NHK News', 'https://www3.nhk.or.jp/news/'),
     link('Hacker News', 'https://news.ycombinator.com/'),
-    link('はてなブックマーク', 'https://b.hatena.ne.jp/'),
+    link('Hatena Bookmark', 'https://b.hatena.ne.jp/'),
     link('Publickey', 'https://www.publickey1.jp/'),
     link('Zenn', 'https://zenn.dev/'),
     link('Qiita', 'https://qiita.com/'),
   ]),
-  folder('買い物', [link('Amazon', 'https://www.amazon.co.jp/'), link('楽天市場', 'https://www.rakuten.co.jp/'), link('ヨドバシ', 'https://www.yodobashi.com/')]),
+  folder('Shopping', [link('Amazon', 'https://www.amazon.co.jp/'), link('Rakuten', 'https://www.rakuten.co.jp/'), link('Yodobashi', 'https://www.yodobashi.com/')]),
   link('YouTube', 'https://www.youtube.com/'),
   link('', 'https://www.wikipedia.org/'),
-  link('Chrome の設定', 'chrome://settings/'),
-  folder('空フォルダ', []),
-  ...Array.from({ length: 14 }, (_, i) => link(`サンプル ${i + 1}`, `https://example${i + 1}.com/`)),
+  link('Chrome settings', 'chrome://settings/'),
+  folder('Empty folder', []),
+  ...Array.from({ length: 14 }, (_, i) => link(`Sample ${i + 1}`, `https://example${i + 1}.com/`)),
 ];
 
-const OTHER: Raw[] = [link('あとで読む記事', 'https://example.org/article'), folder('アーカイブ', [link('古いリンク', 'https://example.net/')])];
+const OTHER: Raw[] = [link('Read later', 'https://example.org/article'), folder('Archive', [link('Old link', 'https://example.net/')])];
 
 interface MockNode {
   id: string;
@@ -78,9 +78,9 @@ function buildTree(): MockNode {
     id: '0',
     title: '',
     children: [
-      { id: '1', parentId: '0', index: 0, title: 'ブックマーク バー', children: BAR.map((r, i) => build(r, '1', i)) },
-      { id: '2', parentId: '0', index: 1, title: 'その他のブックマーク', children: OTHER.map((r, i) => build(r, '2', i)) },
-      { id: '3', parentId: '0', index: 2, title: 'モバイルのブックマーク', children: [] },
+      { id: '1', parentId: '0', index: 0, title: 'Bookmarks bar', children: BAR.map((r, i) => build(r, '1', i)) },
+      { id: '2', parentId: '0', index: 1, title: 'Other bookmarks', children: OTHER.map((r, i) => build(r, '2', i)) },
+      { id: '3', parentId: '0', index: 2, title: 'Mobile bookmarks', children: [] },
     ],
   };
 }
@@ -121,7 +121,7 @@ export function installMockChrome() {
 
   // デモ用のレイアウトを初回だけ入れておく
   if (localStorage.getItem(`${PREFIX}layout`) === null) {
-    const dev = findByTitle(root, '開発')!;
+    const dev = findByTitle(root, 'Dev')!;
     const ids = dev.children!.map((c) => c.id);
     const at = (title: string) => dev.children!.find((c) => c.title === title)!.id;
     const layout = {
@@ -129,15 +129,15 @@ export function installMockChrome() {
         width: 640,
         snapshot: ids,
         breaks: [
-          { anchor: ids[0], mode: 'iconRow', title: 'よく使う' },
-          { anchor: at('TypeScript'), mode: 'list', columns: 3, title: 'リファレンス' },
-          { anchor: at('===== GCP ====='), mode: 'list', columns: 2, title: 'クラウド' },
-          { anchor: at('AWS Console'), mode: 'grid', title: 'その他のクラウド' },
+          { anchor: ids[0], mode: 'iconRow', title: 'Frequent' },
+          { anchor: at('TypeScript'), mode: 'list', columns: 3, title: 'Reference' },
+          { anchor: at('===== GCP ====='), mode: 'list', columns: 2, title: 'Cloud' },
+          { anchor: at('AWS Console'), mode: 'grid', title: 'Other clouds' },
         ],
       },
     };
     const decor = {
-      [at('Cloud Console')]: { color: '#d93025', bold: true, badge: '本番' },
+      [at('Cloud Console')]: { color: '#d93025', bold: true, badge: 'PROD' },
       [at('GitHub')]: { badge: 'NEW' },
       [at('BigQuery')]: { color: '#1a73e8' },
     };
@@ -274,5 +274,5 @@ export function installMockChrome() {
 
   const g = globalThis as unknown as { chrome?: Record<string, unknown> };
   g.chrome = Object.assign(g.chrome ?? {}, mock);
-  console.info('[bookmarker] chrome.* モックを使用しています（dev サーバ）');
+  console.info('[bookmarker] using chrome.* mock (dev server)');
 }

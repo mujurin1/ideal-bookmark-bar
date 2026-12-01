@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "理想のブックマークバー",
+    "description": "Extension name"
+  },
+  "appDesc": {
+    "message": "新しいタブにブックマークバーを再現し、フォルダのメニューをリスト・グリッド・アイコンで自由にレイアウトできます。",
+    "description": "Extension description (max 132 characters)"
+  }
+}

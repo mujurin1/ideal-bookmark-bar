@@ -14,6 +14,7 @@ import {
 } from './favPure';
 import { discardHistoryOf, record, registerExtraState } from './history';
 import { toast } from './ui';
+import { t, type MessageKey } from '../i18n';
 
 export type { FavItem } from './favPure';
 
@@ -68,7 +69,7 @@ async function save() {
   } catch (e) {
     // 同期の容量（合計 100KB など）を超えた場合は、この端末だけに保存する
     await chrome.storage.local.set({ [LOCAL_FALLBACK]: d });
-    toast(`お気に入りを同期できませんでした（この端末にだけ保存しました）: ${e instanceof Error ? e.message : String(e)}`);
+    toast(t('fav.syncFailed', { msg: e instanceof Error ? e.message : String(e) }));
   }
 }
 
@@ -116,7 +117,7 @@ export async function initFavorites() {
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-function mutate(label: string, fn: (d: FavData) => FavData) {
+function mutate(label: MessageKey, fn: (d: FavData) => FavData) {
   record(label, () => {
     applyData(fn(data()));
   });
@@ -128,7 +129,7 @@ export function addFav(title: string, urlInput: string, index?: number): boolean
   const url = normalizeUrl(urlInput);
   if (!url) return false;
   const item: FavItem = { id: newId(), title: title.trim() || defaultTitle(url), url };
-  mutate('お気に入りの追加', (d) => {
+  mutate('label.favAdd', (d) => {
     const items = [...d.items];
     items.splice(index ?? items.length, 0, item);
     return { ...d, items };
@@ -139,7 +140,7 @@ export function addFav(title: string, urlInput: string, index?: number): boolean
 export function updateFav(id: string, title: string, urlInput: string): boolean {
   const url = normalizeUrl(urlInput);
   if (!url) return false;
-  mutate('お気に入りの編集', (d) => ({
+  mutate('label.favEdit', (d) => ({
     ...d,
     items: d.items.map((x) => (x.id === id ? { ...x, title: title.trim() || defaultTitle(url), url } : x)),
   }));
@@ -147,23 +148,23 @@ export function updateFav(id: string, title: string, urlInput: string): boolean 
 }
 
 export function removeFav(id: string) {
-  mutate('お気に入りの削除', (d) => ({ ...d, items: d.items.filter((x) => x.id !== id) }));
+  mutate('label.favRemove', (d) => ({ ...d, items: d.items.filter((x) => x.id !== id) }));
 }
 
 /** 並べ替え（index は移動前の並びでの挿入位置） */
 export function moveFav(id: string, index: number) {
   const next = moveInList(state.items, id, index);
   if (next.every((x, i) => x.id === state.items[i]?.id)) return;
-  mutate('お気に入りの並べ替え', (d) => ({ ...d, items: moveInList(d.items, id, index) }));
+  mutate('label.favMove', (d) => ({ ...d, items: moveInList(d.items, id, index) }));
 }
 
 /** よく使うサイトを非表示にする */
 export function hideSite(url: string) {
-  mutate('サイトを非表示', (d) => ({ ...d, hidden: [...new Set([...d.hidden, url])] }));
+  mutate('label.siteHide', (d) => ({ ...d, hidden: [...new Set([...d.hidden, url])] }));
 }
 
 export function unhideAll() {
-  mutate('非表示を元に戻す', (d) => ({ ...d, hidden: [] }));
+  mutate('label.unhide', (d) => ({ ...d, hidden: [] }));
 }
 
 /**
@@ -180,11 +181,22 @@ export async function copyFromTopSites(max: number): Promise<number> {
     have.add(url);
     add.push({ id: newId(), title: s.title.trim() || defaultTitle(url), url });
   }
-  if (add.length) mutate('よく使うサイトからコピー', (d) => ({ ...d, items: [...d.items, ...add] }));
+  if (add.length) mutate('label.copyTop', (d) => ({ ...d, items: [...d.items, ...add] }));
   return add.length;
 }
 
 /** 表示するタイル（よく使うサイトは非表示を除く） */
+/** 書き出し用 */
+export const favoritesForBackup = (): FavData => data();
+
+/** 読み込み：置き換えてすぐ保存する */
+export async function replaceFavorites(d: FavData) {
+  applyData(d);
+  lastSaved = '';
+  window.clearTimeout(saveTimer);
+  await save();
+}
+
 export function visibleTopSites(max: number): TopSite[] {
   const hidden = new Set(state.hidden);
   return state.top.filter((s) => !hidden.has(s.url)).slice(0, max);

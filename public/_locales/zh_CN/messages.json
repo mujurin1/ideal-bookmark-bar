@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "理想书签栏",
+    "description": "Extension name"
+  },
+  "appDesc": {
+    "message": "在新标签页上重现书签栏，并可将文件夹菜单自由排列为列表、网格或图标。",
+    "description": "Extension description (max 132 characters)"
+  }
+}

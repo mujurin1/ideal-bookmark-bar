@@ -1,5 +1,6 @@
 // 右クリックメニュー（表示の切り替え・背景色・区切り・名前の変更など）と、まとまりの設定ポップオーバー
 import { For, Show } from 'solid-js';
+import { t, type MessageKey } from '../i18n';
 import { bm, isFolder } from '../lib/bookmarks';
 import { isBookmarklet, isExtension, isSpecialUrl, openBookmarkManager, openSpecialUrl } from '../lib/chromeApi';
 import {
@@ -17,7 +18,7 @@ import {
 import { blockOf, effectiveColumns, mergeTargets, rangeBlockMode } from '../lib/ops';
 import { BLOCK_MODES } from '../lib/repair';
 import { closePopovers, setUi, ui, type CtxMenu } from '../lib/ui';
-import { MODE_LABELS } from './Block';
+import { modeLabel } from './Block';
 import { Floating } from './Floating';
 import { FavEditor, FavMenu } from './FavMenus';
 import { record } from '../lib/history';
@@ -40,15 +41,7 @@ export function ContextMenus() {
 
 const MENU_MODES = BLOCK_MODES;
 
-const DECOR_LABELS: Record<DecorColor, string> = {
-  red: '赤',
-  orange: 'オレンジ',
-  yellow: '黄',
-  green: '緑',
-  blue: '青',
-  purple: '紫',
-  gray: 'グレー',
-};
+const colorLabel = (c: DecorColor) => t(`color.${c}` as MessageKey);
 
 function openInNewTab(url: string) {
   if (isSpecialUrl(url) || !isExtension()) openSpecialUrl(url, true);
@@ -75,7 +68,7 @@ function ItemMenu(props: { menu: CtxMenu }) {
     if (range) setRangeModeIn(m.folderId, children(), range.from, range.to, mode);
     else setBlockModeIn(m.folderId, children(), m.id, mode);
   };
-  const setBg = (bg: DecorColor | null) => record('背景色', () => targets().forEach((id) => setDecor(id, bg)));
+  const setBg = (bg: DecorColor | null) => record('label.bgColor', () => targets().forEach((id) => setDecor(id, bg)));
   const run = (fn: () => void) => () => {
     fn();
     closePopovers();
@@ -84,28 +77,28 @@ function ItemMenu(props: { menu: CtxMenu }) {
   return (
     <Floating x={m.x} y={m.y} class="ctx-menu">
       <Show when={range}>
-        <div class="ctx-caption">{targets().length} 件を選択中</div>
+        <div class="ctx-caption">{t('ctx.selected', { n: targets().length })}</div>
       </Show>
       <Show when={info()}>
         {(b) => (
           <>
             {/* 表示の切り替えは 1 行に横並び。単体はまとまり全体、範囲は範囲だけを切り替える */}
-            <div class="ctx-modes" role="group" aria-label="表示">
+            <div class="ctx-modes" role="group" aria-label={t('ctx.view')}>
               <For each={MENU_MODES}>
                 {(mode) => (
                   <button classList={{ on: currentMode() === mode }} onClick={() => setMode(mode)}>
-                    {MODE_LABELS[mode]}
+                    {modeLabel(mode)}
                   </button>
                 )}
               </For>
             </div>
             <div class="ctx-sep" />
             {/* 背景色（押すと即反映、メニューは開いたまま）。左端は「なし」 */}
-            <div class="ctx-swatches" role="group" aria-label="背景色">
+            <div class="ctx-swatches" role="group" aria-label={t('ctx.bgColor')}>
               <button
                 class="ctx-swatch none"
                 classList={{ on: currentBg() === undefined }}
-                title="背景色なし"
+                title={t('ctx.noBg')}
                 onClick={() => setBg(null)}
               />
               <For each={DECOR_COLORS}>
@@ -114,7 +107,7 @@ function ItemMenu(props: { menu: CtxMenu }) {
                     class="ctx-swatch"
                     classList={{ on: currentBg() === c }}
                     style={{ background: `var(--bg-${c})` }}
-                    title={DECOR_LABELS[c]}
+                    title={colorLabel(c)}
                     onClick={() => setBg(c)}
                   />
                 )}
@@ -130,17 +123,17 @@ function ItemMenu(props: { menu: CtxMenu }) {
                   onClick={run(() => splitHere(m.folderId, children(), m.id))}
                 >
                   <span class="check" />
-                  ここで区切る
+                  {t('ctx.splitHere')}
                 </button>
               }
             >
               {(r) => (
                 <button
                   class="ctx-item"
-                  onClick={run(() => setRangeModeIn(m.folderId, children(), r().from, r().to, b().mode, false, '範囲をまとまりにする'))}
+                  onClick={run(() => setRangeModeIn(m.folderId, children(), r().from, r().to, b().mode, false, 'label.makeGroup'))}
                 >
                   <span class="check" />
-                  範囲をまとまりにする
+                  {t('ctx.makeGroup')}
                 </button>
               )}
             </Show>
@@ -154,7 +147,7 @@ function ItemMenu(props: { menu: CtxMenu }) {
               }
             >
               <span class="check" />
-              まとまりを編集…
+              {t('ctx.editGroup')}
             </button>
             <div class="ctx-sep" />
           </>
@@ -163,7 +156,7 @@ function ItemMenu(props: { menu: CtxMenu }) {
       <Show when={m.kind !== 'folder' && node()}>
         <button class="ctx-item" disabled={!!range} onClick={() => setUi({ ctxMenu: null, renaming: m.id })}>
           <span class="check" />
-          名前を変更…
+          {t('ctx.rename')}
         </button>
       </Show>
       <Show when={m.kind !== 'folder' && (range || node()?.url)}>
@@ -173,7 +166,7 @@ function ItemMenu(props: { menu: CtxMenu }) {
           onClick={run(() => openInNewTab(node()!.url!))}
         >
           <span class="check" />
-          新しいタブで開く
+          {t('ctx.openNewTab')}
         </button>
       </Show>
       <button
@@ -181,7 +174,7 @@ function ItemMenu(props: { menu: CtxMenu }) {
         onClick={run(() => openBookmarkManager(!range && m.kind !== 'folder' && isFolder(node()) ? m.id : m.folderId))}
       >
         <span class="check" />
-        ブックマークマネージャで開く
+        {t('ctx.openManager')}
       </button>
     </Floating>
   );
@@ -203,12 +196,12 @@ function BlockEditor(props: { x: number; y: number; folderId: string; first: str
   };
   return (
     <Floating x={props.x + 8} y={props.y + 8} class="popover">
-      <div class="pop-title">まとまりの設定</div>
+      <div class="pop-title">{t('group.title')}</div>
       <label class="field">
-        <span>見出し</span>
+        <span>{t('group.heading')}</span>
         <input
           type="text"
-          placeholder="（なし）"
+          placeholder={t('common.none')}
           value={brk()?.title ?? ''}
           onInput={(e) => {
             const v = e.currentTarget.value;
@@ -218,12 +211,12 @@ function BlockEditor(props: { x: number; y: number; folderId: string; first: str
         />
       </label>
       <div class="field">
-        <span>表示</span>
+        <span>{t('group.view')}</span>
         <div class="seg">
           <For each={BLOCK_MODES}>
             {(m) => (
               <button classList={{ on: mode() === m }} onClick={() => update({ mode: m, columns: undefined })}>
-                {MODE_LABELS[m]}
+                {modeLabel(m)}
               </button>
             )}
           </For>
@@ -231,7 +224,7 @@ function BlockEditor(props: { x: number; y: number; folderId: string; first: str
       </div>
       <Show when={mode() !== 'iconRow'}>
         <label class="field">
-          <span>列数</span>
+          <span>{t('group.columns')}</span>
           <input
             type="number"
             min={mode() === 'grid' ? 0 : 1}
@@ -243,7 +236,7 @@ function BlockEditor(props: { x: number; y: number; folderId: string; first: str
             }}
           />
           <Show when={mode() === 'grid'}>
-            <small>0 = 幅に合わせて自動</small>
+            <small>{t('group.columnsAuto')}</small>
           </Show>
         </label>
       </Show>
@@ -252,22 +245,22 @@ function BlockEditor(props: { x: number; y: number; folderId: string; first: str
         <div class="merge-btns">
           <button
             disabled={!targets().up}
-            title={targets().up ? `上の${MODE_LABELS[targets().up!]}に入れる（表示と見出しは上のものになる）` : '上にまとまりがありません'}
+            title={targets().up ? t('group.mergeUpTip', { mode: modeLabel(targets().up!) }) : t('group.noneAbove')}
             onClick={() => merge('up')}
           >
-            ↑ 上と結合
+            {t('group.mergeUp')}
           </button>
           <button
             disabled={!targets().down}
             title={
-              targets().down ? `下の${MODE_LABELS[targets().down!]}に入れる（表示と見出しは下のものになる）` : '下にまとまりがありません'
+              targets().down ? t('group.mergeDownTip', { mode: modeLabel(targets().down!) }) : t('group.noneBelow')
             }
             onClick={() => merge('down')}
           >
-            ↓ 下と結合
+            {t('group.mergeDown')}
           </button>
         </div>
-        <button onClick={closePopovers}>閉じる</button>
+        <button onClick={closePopovers}>{t('common.close')}</button>
       </div>
     </Floating>
   );

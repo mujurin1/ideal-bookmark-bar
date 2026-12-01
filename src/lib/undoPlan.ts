@@ -56,7 +56,7 @@ export function planReplay(
     if (op.kind === 'rename') {
       const expect = dir === 'undo' ? op.to : op.from;
       const next = dir === 'undo' ? op.from : op.to;
-      if (t[op.id] !== expect) return { ok: false, reason: `名前が変わっています: ${op.id}` };
+      if (t[op.id] !== expect) return { ok: false, reason: `title changed: ${op.id}` };
       t[op.id] = next;
       steps.push({ kind: 'rename', id: op.id, title: next });
       continue;
@@ -64,11 +64,11 @@ export function planReplay(
     const cur = dir === 'undo' ? op.to : op.from;
     const target = dir === 'undo' ? op.from : op.to;
     const arr = state[cur.parentId];
-    if (!arr || arr[cur.index] !== op.id) return { ok: false, reason: `位置が変わっています: ${op.id}` };
+    if (!arr || arr[cur.index] !== op.id) return { ok: false, reason: `position changed: ${op.id}` };
     const dst = state[target.parentId];
-    if (!dst) return { ok: false, reason: `フォルダがありません: ${target.parentId}` };
+    if (!dst) return { ok: false, reason: `folder not found: ${target.parentId}` };
     arr.splice(cur.index, 1);
-    if (target.index > dst.length) return { ok: false, reason: `位置が範囲外です: ${op.id}` };
+    if (target.index > dst.length) return { ok: false, reason: `index out of range: ${op.id}` };
     dst.splice(target.index, 0, op.id);
     // 同じ親で後ろへ動かすときは、取り除く前の位置で数えるので +1
     const index = cur.parentId === target.parentId && target.index > cur.index ? target.index + 1 : target.index;

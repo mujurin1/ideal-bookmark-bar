@@ -1,5 +1,6 @@
 // 検索バーとお気に入り（タイル）
 import { createSignal, For, onCleanup, Show } from 'solid-js';
+import { t } from '../i18n';
 import { favState, moveFav, visibleTopSites, type FavItem } from '../lib/favorites';
 import { doodleCache } from '../lib/doodle';
 import { fitSize, GOOGLE_LOGO } from '../lib/doodlePure';
@@ -17,7 +18,7 @@ function search(text: string, newTab: boolean) {
   if (typeof chrome !== 'undefined' && chrome.search?.query) {
     chrome.search
       .query({ text: q, disposition: newTab ? 'NEW_TAB' : 'CURRENT_TAB' })
-      .catch((err: unknown) => toast(`検索できませんでした: ${err instanceof Error ? err.message : String(err)}`));
+      .catch((err: unknown) => toast(t('search.failed', { msg: err instanceof Error ? err.message : String(err) })));
     return;
   }
   if (import.meta.env.DEV) {
@@ -26,7 +27,7 @@ function search(text: string, newTab: boolean) {
     return;
   }
   // 権限 "search" が有効になっていない（拡張の再読み込み前など）
-  toast('検索できません: chrome://extensions でこの拡張を再読み込みしてください（search 権限が必要です）');
+  toast(t('search.unavailable'));
 }
 
 function SearchBox() {
@@ -49,8 +50,8 @@ function SearchBox() {
       <input
         ref={input}
         type="search"
-        placeholder="検索"
-        aria-label="検索"
+        placeholder={t('search.placeholder')}
+        aria-label={t('search.placeholder')}
         autocomplete="off"
         spellcheck={false}
         onKeyDown={(e) => {
@@ -185,7 +186,7 @@ function Favorites() {
       <Show
         when={f().source === 'mine'}
         fallback={
-          <Show when={visibleTopSites(f().max).length > 0} fallback={<p class="fav-empty">よく使うサイトはまだありません</p>}>
+          <Show when={visibleTopSites(f().max).length > 0} fallback={<p class="fav-empty">{t('fav.noTop')}</p>}>
             <For each={visibleTopSites(f().max)}>{(s) => <Tile url={s.url} title={s.title} kind="top" />}</For>
           </Show>
         }
@@ -194,11 +195,11 @@ function Favorites() {
         <Show when={favState.items.length < f().max}>
           <button
             class="fav-tile fav-add"
-            title="お気に入りを追加"
+            title={t('fav.addTile')}
             onClick={(e) => setUi({ favEditor: { x: e.clientX, y: e.clientY }, ctxMenu: null, blockEditor: null })}
           >
-            <span class="fav-icon">＋</span>
-            <span class="fav-title">追加</span>
+            <span class="fav-icon">+</span>
+            <span class="fav-title">{t('fav.addLabel')}</span>
           </button>
         </Show>
       </Show>

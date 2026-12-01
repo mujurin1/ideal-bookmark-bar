@@ -1,5 +1,6 @@
 // Chrome のブックマークバーの再現
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
+import { t } from '../i18n';
 import { BAR_ID, bm, isFolder, OTHER_ID } from '../lib/bookmarks';
 import { startItemPointer } from '../lib/drag';
 import { closeAllMenus, OVERFLOW_ID, openMenu, rectOf, setUi, ui } from '../lib/ui';
@@ -165,7 +166,7 @@ export function BookmarkBar() {
       <div class="bar-main" ref={main}>
         <For each={barIds().slice(0, count())}>{(id, i) => <BarItem id={id} index={i()} />}</For>
         <Show when={bm.loaded && barIds().length === 0}>
-          <span class="bar-empty">ブックマークをブックマークバーに追加すると、ここに表示されます。</span>
+          <span class="bar-empty">{t('bar.empty')}</span>
         </Show>
       </div>
       <Show when={hasOverflow()}>
@@ -173,7 +174,7 @@ export function BookmarkBar() {
           class="bar-item bar-chevron"
           classList={{ open: ui.menus[0]?.id === OVERFLOW_ID }}
           data-chevron="1"
-          title="その他のブックマークを表示"
+          title={t('bar.overflow')}
           onClick={(e) => toggleBarMenu(OVERFLOW_ID, e.currentTarget)}
           onPointerEnter={(e) => hoverBarMenu(OVERFLOW_ID, e.currentTarget)}
         >

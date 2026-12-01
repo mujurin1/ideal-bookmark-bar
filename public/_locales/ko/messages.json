@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "이상적인 북마크바",
+    "description": "Extension name"
+  },
+  "appDesc": {
+    "message": "새 탭에 북마크바를 재현하고 폴더 메뉴를 목록, 그리드, 아이콘으로 자유롭게 배치할 수 있습니다.",
+    "description": "Extension description (max 132 characters)"
+  }
+}

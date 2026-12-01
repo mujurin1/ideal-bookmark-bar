@@ -7,6 +7,9 @@ import { initFavorites } from './lib/favorites';
 import { initLayout } from './lib/layout';
 import { initNtp } from './lib/ntp';
 import { initDoodle } from './lib/doodle';
+import { initI18n, t } from './i18n';
+import { takeImportedFlag } from './lib/backup';
+import { toast } from './lib/ui';
 import './styles.css';
 
 async function boot() {
@@ -16,6 +19,8 @@ async function boot() {
     installMockChrome();
   }
 
+  // 言語を先に決める（フォントの既定や、各 store のお知らせの文言に使う）
+  await initI18n().catch(console.error);
   const results = await Promise.allSettled([initBookmarks(), initLayout(), initFont(), initNtp(), initFavorites()]);
   results.forEach((r) => r.status === 'rejected' && console.error(r.reason));
   // 背景は描画をブロックしない
@@ -24,6 +29,8 @@ async function boot() {
   initDoodle().catch(console.error);
 
   render(() => <App />, document.getElementById('root')!);
+  // 全データの読み込み後の再読み込みなら、お知らせを出す
+  if (takeImportedFlag()) toast(t('import.done'));
 }
 
 void boot();

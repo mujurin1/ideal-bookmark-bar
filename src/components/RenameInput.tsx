@@ -1,6 +1,7 @@
 // ブックマーク / フォルダの名前をその場で変更する入力欄。
 // Enter / フォーカス外れで確定、Esc で取り消し（Esc は App の keydown で renaming を解除する）
 import { onCleanup, onMount } from 'solid-js';
+import { t } from '../i18n';
 import { bm } from '../lib/bookmarks';
 import { addOps, record } from '../lib/history';
 import { setUi, toast, ui } from '../lib/ui';
@@ -22,8 +23,8 @@ export function RenameInput(props: { id: string; class?: string }) {
     const id = props.id;
     chrome.bookmarks
       .update(id, { title })
-      .then((n) => record('名前の変更', () => addOps({ kind: 'rename', id, from: initial, to: n.title })))
-      .catch((e: unknown) => toast(`名前を変更できませんでした: ${String(e)}`));
+      .then((n) => record('label.rename', () => addOps({ kind: 'rename', id, from: initial, to: n.title })))
+      .catch((e: unknown) => toast(t('rename.failed', { msg: String(e) })));
   };
 
   onMount(() => {

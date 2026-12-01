@@ -13,9 +13,10 @@ import {
 } from './repair';
 import { mergeBlock, planDrop, planRangeDrop, setBlockMode, setItemMode, setRangeMode, sortBreaks, splitAt, type DropPlan } from './ops';
 import { setUi } from './ui';
+import type { MessageKey } from '../i18n';
 import { abortRecord, addOps, beginRecord, commitRecord, record, registerLayoutAccess, type BmOp } from './history';
 
-const MODE_NAMES: Record<BlockMode, string> = { list: 'リスト', grid: 'グリッド', iconRow: 'アイコン' };
+const MODE_LABEL_KEYS: Record<BlockMode, MessageKey> = { list: 'label.mode.list', grid: 'label.mode.grid', iconRow: 'label.mode.iconRow' };
 import type { BlockMode } from './repair';
 
 export type { Break, BlockMode, Decor, DecorColor, FolderLayout } from './repair';
@@ -40,12 +41,14 @@ const pending = new Set<Key>();
 let saveTimer: number | undefined;
 
 function scheduleSave(key: Key) {
+  if (suspended) return;
   pending.add(key);
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(flush, 250);
 }
 
 function flush() {
+  if (suspended) return;
   const items: Record<string, unknown> = {};
   for (const k of pending) {
     const v = plain(state[k]);
@@ -137,7 +140,7 @@ export function commitBreaks(folderId: string, breaks: readonly Break[], childre
 /** 右クリック「リストにする / アイコンにする / グリッドにする」 */
 /** 右クリック 1 回の「表示」：項目が属するまとまり全体の mode を変える */
 export function setBlockModeIn(folderId: string, children: readonly string[], x: string, mode: BlockMode) {
-  record(`${MODE_NAMES[mode]}にする`, () => commitBreaks(folderId, setBlockMode(children, breaksOf(folderId), x, mode), children));
+  record(MODE_LABEL_KEYS[mode], () => commitBreaks(folderId, setBlockMode(children, breaksOf(folderId), x, mode), children));
 }
 
 /** 範囲メニューの「表示」（normalize = false は「範囲をまとまりにする」） */
@@ -148,7 +151,7 @@ export function setRangeModeIn(
   to: number,
   mode: BlockMode,
   normalize = false,
-  label = `${MODE_NAMES[mode]}にする`,
+  label: MessageKey = MODE_LABEL_KEYS[mode],
 ) {
   record(label, () => commitBreaks(folderId, setRangeMode(children, breaksOf(folderId), from, to, mode, normalize), children));
 }
@@ -159,7 +162,7 @@ export function setItemModeIn(folderId: string, children: readonly string[], x: 
 
 /** 右クリック「ここで区切る」 */
 export function splitHere(folderId: string, children: readonly string[], x: string) {
-  record('ここで区切る', () => commitBreaks(folderId, splitAt(children, breaksOf(folderId), x), children));
+  record('label.split', () => commitBreaks(folderId, splitAt(children, breaksOf(folderId), x), children));
 }
 
 /**
@@ -174,7 +177,7 @@ export function updateBlock(
   /** ポップオーバーを開いている間の変更を 1 件にまとめるためのキー */
   mergeKey?: string,
 ) {
-  record('まとまりの設定', () => updateBlockNow(folderId, children, first, patch), mergeKey);
+  record('label.groupSettings', () => updateBlockNow(folderId, children, first, patch), mergeKey);
 }
 
 function updateBlockNow(folderId: string, children: readonly string[], first: string, patch: Partial<Omit<Break, 'anchor'>>) {
@@ -213,7 +216,7 @@ export async function moveRange(args: {
     blockAnchor: args.blockAnchor,
   });
   if (!plan.reorder) return;
-  beginRecord('移動');
+  beginRecord('label.move');
   locked.add(args.srcFolder);
   locked.add(args.dstFolder);
   batch(() => {
@@ -265,7 +268,7 @@ export async function moveBookmark(args: {
     index: args.index,
     blockAnchor: args.blockAnchor,
   });
-  beginRecord('移動');
+  beginRecord('label.move');
   locked.add(args.srcFolder);
   locked.add(args.dstFolder);
   // 並びと区切りを先に（同じ batch で）画面へ反映する。move の完了イベントを待つと、
@@ -317,13 +320,13 @@ export function updateBreak(folderId: string, anchor: string, patch: Partial<Omi
 
 /** まとまりの結合（上 / 下のまとまりに入れる。入れた先の設定が残る） */
 export function mergeBlockIn(folderId: string, children: readonly string[], first: string, dir: 'up' | 'down') {
-  record('結合', () => commitBreaks(folderId, mergeBlock(children, breaksOf(folderId), first, dir), children));
+  record('label.merge', () => commitBreaks(folderId, mergeBlock(children, breaksOf(folderId), first, dir), children));
 }
 
 /** パネル幅。persist=false はドラッグ中の一時反映 */
 export function setFolderWidth(folderId: string, width: number | undefined, children: readonly string[], persist: boolean) {
   // ドラッグ中（persist=false）は Flyout 側の beginRecord / commitRecord で 1 件にまとめる
-  record('パネル幅', () => setFolderWidthNow(folderId, width, children, persist));
+  record('label.width', () => setFolderWidthNow(folderId, width, children, persist));
 }
 
 function setFolderWidthNow(folderId: string, width: number | undefined, children: readonly string[], persist: boolean) {
@@ -338,7 +341,7 @@ function setFolderWidthNow(folderId: string, width: number | undefined, children
 
 /** 背景色を設定する（null で解除） */
 export function setDecor(id: string, bg: DecorColor | null) {
-  record('背景色', () => setDecorNow(id, bg));
+  record('label.bgColor', () => setDecorNow(id, bg));
 }
 
 function setDecorNow(id: string, bg: DecorColor | null) {
@@ -353,30 +356,15 @@ function setDecorNow(id: string, bg: DecorColor | null) {
 
 // ---- エクスポート / インポート ----
 
-export function exportJson(): string {
-  return JSON.stringify(
-    {
-      app: 'bookmarker',
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      layout: plain(state.layout),
-      decor: plain(state.decor),
-    },
-    null,
-    2,
-  );
+/** 書き出し用（今の state。保存待ちも含む） */
+export function layoutForBackup() {
+  return { layout: plain(state.layout), decor: plain(state.decor) };
 }
 
-export function importJson(text: string): { folders: number; decors: number } {
-  const data = JSON.parse(text) as unknown;
-  if (typeof data !== 'object' || data === null) throw new Error('JSON の形式が不正です');
-  const d = data as Record<string, unknown>;
-  if (!('layout' in d) && !('decor' in d)) throw new Error('layout / decor が含まれていません');
-  const layout = sanitizeLayouts(d.layout);
-  const decor = sanitizeDecors(d.decor);
-  setState('layout', reconcile(layout));
-  setState('decor', reconcile(decor));
-  scheduleSave('layout');
-  scheduleSave('decor');
-  return { folders: Object.keys(layout).length, decors: Object.keys(decor).length };
+/** 全データの読み込み中は保存しない（読み込んだ値を古い state で上書きしないため） */
+let suspended = false;
+export function suspendPersistence() {
+  suspended = true;
+  pending.clear();
+  window.clearTimeout(saveTimer);
 }
