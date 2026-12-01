@@ -16,7 +16,7 @@ import {
 } from '../lib/background';
 import { FONT_PRESETS, FONT_SIZES, fontState, resetFont, updateFont } from '../lib/font';
 import { exportJson, importJson } from '../lib/layout';
-import { favState, loadTopSites, unhideAll } from '../lib/favorites';
+import { copyFromTopSites, favState, loadTopSites, unhideAll } from '../lib/favorites';
 import { ntpState, setSettingsTab, SETTINGS_TABS, updateFavSettings, updateLogo, updateSearch, type SettingsTab } from '../lib/ntp';
 import { setUi, toast } from '../lib/ui';
 
@@ -422,6 +422,23 @@ function ViewSettings() {
             </label>
           </div>
         </div>
+        <Show when={fv().source === 'mine'}>
+          <div class="srow">
+            <span class="slabel" />
+            <div class="sctrl">
+              <button
+                title={`よく使うサイト（非表示を除く最大 ${fv().max} 件）を、自分のリストの末尾に追加します。すでにあるサイトは除きます`}
+                onClick={() =>
+                  void copyFromTopSites(fv().max).then((n) =>
+                    toast(n ? `よく使うサイトから ${n} 件追加しました` : '追加できるサイトがありません（すべて登録済みか、よく使うサイトが空です）'),
+                  )
+                }
+              >
+                よく使うサイトからコピー
+              </button>
+            </div>
+          </div>
+        </Show>
         <Show when={fv().source === 'top'}>
           <div class="srow">
             <span class="slabel" />

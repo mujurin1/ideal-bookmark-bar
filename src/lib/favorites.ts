@@ -166,6 +166,24 @@ export function unhideAll() {
   mutate('非表示を元に戻す', (d) => ({ ...d, hidden: [] }));
 }
 
+/**
+ * 「よく使うサイト」で表示されるもの（非表示を除き、最大 max 件）を自分のリストの末尾にコピーする。
+ * すでにリストにある URL は除く。追加した件数を返す（Undo は 1 件）。
+ */
+export async function copyFromTopSites(max: number): Promise<number> {
+  await loadTopSites();
+  const have = new Set(state.items.map((x) => x.url));
+  const add: FavItem[] = [];
+  for (const s of visibleTopSites(max)) {
+    const url = normalizeUrl(s.url);
+    if (!url || have.has(url)) continue;
+    have.add(url);
+    add.push({ id: newId(), title: s.title.trim() || defaultTitle(url), url });
+  }
+  if (add.length) mutate('よく使うサイトからコピー', (d) => ({ ...d, items: [...d.items, ...add] }));
+  return add.length;
+}
+
 /** 表示するタイル（よく使うサイトは非表示を除く） */
 export function visibleTopSites(max: number): TopSite[] {
   const hidden = new Set(state.hidden);

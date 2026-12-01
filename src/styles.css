@@ -846,7 +846,8 @@ button.danger {
   z-index: 300;
   width: 420px;
   max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 120px);
+  /* タブで中身の量が違っても高さ（＝上端の位置）が変わらないよう固定。足りない分はスクロール */
+  height: min(640px, calc(100vh - 120px));
   overflow-y: auto;
   padding: 0 18px 16px;
   border-radius: 12px;
@@ -1071,7 +1072,9 @@ button.danger {
   /* テーマの ntp_section の色を白に混ぜた不透明色（ClearType のため半透明にしない） */
   --search-bg: color-mix(in srgb, var(--theme-ntp-section-rgb, #fff) 12%, #fff);
   --tile-icon-bg: color-mix(in srgb, var(--theme-ntp-section-rgb, #e8eaed) 35%, #fff);
-  --tile-hover: color-mix(in srgb, var(--page-bg), #000 6%);
+  /* Chrome の NTP と同じく、背景画像が透けて見える半透明の角丸。
+     rgba の背景は文字と同じレイヤーに描かれるので ClearType は切れない（切れるのは backdrop-filter などで別レイヤーになる場合） */
+  --tile-hover: rgba(255, 255, 255, 0.55);
 }
 
 .ntp-main {
@@ -1217,14 +1220,16 @@ button.danger {
   overflow: hidden;
 }
 
-/* Doodle は角丸の枠に入れる（白、テーマがあればテーマの色を混ぜた不透明色） */
+/* Doodle は Chrome の NTP と同じく、16px の余白付きの白い角丸の枠に入れる（画像自体が白い余白を持つので枠も白） */
 .ntp-logo.doodle {
-  background: color-mix(in srgb, var(--theme-ntp-section-rgb, #fff) 12%, #fff);
+  padding: 16px;
+  border-radius: 20px;
+  background: #fff;
 }
 
 .ntp-logo img {
   display: block;
-  max-width: min(500px, calc(100vw - 32px));
+  max-width: min(390px, calc(100vw - 64px));
   height: auto;
 }
 

@@ -217,7 +217,8 @@ function Logo() {
   return (
     <Show when={logo()} keyed>
       {(l) => {
-        const size = fitSize(l.width, l.height);
+        // Chrome の NTP と同じく 390×156 に収め、16px の余白付きの枠に入れる（枠は 422×188）
+        const size = fitSize(l.width, l.height, 390, 156);
         return (
           <a
             class="ntp-logo"
