@@ -16,7 +16,18 @@ bun run dev          # vite build --watch（dist/ を自動で再ビルド）
 bun run serve        # vite の dev サーバ（chrome.* はモック。ダミーのブックマークで見た目を確認できる）
 bun run typecheck    # tsc --noEmit（src と tests）
 bun run test         # 純粋関数のテスト（tests/*.test.ts を bun で実行）
+bun run package      # ビルド → ストア提出用の zip（下記）
 ```
+
+## ストア提出用の zip
+
+`bun run package` でビルドしてから、`dist/` の中身を `store/ideal-bookmark-bar-<version>.zip` に固める（`manifest.json` が zip のルートに来る）。
+
+- version は `public/manifest.json` の `version`。公開済みのものと同じ番号では再提出できないので、提出前に上げる
+- `.map`・ドットファイル・`Thumbs.db` などは入れない（入れたファイルの一覧と除外したものが表示される）
+- 依存は増やさず、`node:zlib` で zip を書いている（Windows でもそのまま動く）
+- ビルド済みなら `bun run package --skip-build`
+- 審査の入力欄の下書きは [STORE.md](STORE.md)、プライバシーポリシーは [PRIVACY.md](PRIVACY.md) / [PRIVACY.ja.md](PRIVACY.ja.md)
 
 ## 拡張機能として読み込む
 
