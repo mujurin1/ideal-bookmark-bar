@@ -172,6 +172,6 @@ bun run screenshots --mine en --open "ゲーム/ゲームサイト"   # 言語�
   今日のロゴ（Doodle）は拡張の通常の取得で表示し、画像の読み込みを待ってから撮る（取得できなければ「ロゴが無い日」と同じく Google のロゴ）。
   ロゴを隠したいときは `--no-doodle`。
 - 背景: `--theme` が無ければ、スクリプトが SVG で自作した背景画像（`store/.tmp/background.png`）を使う。
-  `--theme` を使う場合、テーマのファイルは読むだけで、リポジトリにはコピーしない。謝辞は [STORE.md](STORE.md)。
+  `--theme` を使う場合、テーマのファイルは読むだけで、リポジトリにはコピーしない。謝辞は README（ストアの説明欄には書かない。[STORE.md](STORE.md) 参照）。
 - 公式の規格: <https://developer.chrome.com/docs/webstore/images>
   （スクリーンショット 1280×800 または 640×400・最大 5 枚・角は四角でフチなし、小さいタイル 440×280、マーキー 1400×560、アイコン 128×128）

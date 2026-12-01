@@ -78,6 +78,10 @@ Layouts are tied to bookmark IDs, so they can't be restored if the bookmark IDs 
 
 Your browsing history and bookmarks are never sent anywhere.
 
+## Acknowledgments
+
+The screenshots on the Chrome Web Store use the Chrome theme "Ninelooks" by 2dbonsai as the background. Thank you for the wonderful theme!
+
 ## License
 
 [MIT](LICENSE)

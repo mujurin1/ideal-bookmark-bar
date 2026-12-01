@@ -90,7 +90,7 @@ It uses Chrome's own bookmarks as they are, so syncing across your devices works
 
 スクリーンショットの背景に Chrome テーマ「Ninelooks」（作者: 2dbonsai）を使っている場合の謝辞。
 **ストアの説明欄には書かない**: 2026-12-02、説明欄末尾の謝辞が「キーワード スパム（Yellow Argon）」として却下された。
-他のアイテム名・作者名は無関係なキーワードと見なされる。謝辞は README など、ストアの外に置く。
+他のアイテム名・作者名は無関係なキーワードと見なされる。謝辞は README（README.md・README.ja.md の「Acknowledgments / 謝辞」）に置いている。
 
 | 言語 | 文 |
 | --- | --- |
