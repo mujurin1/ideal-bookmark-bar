@@ -214,7 +214,7 @@ export async function shootMine(profile: string, lang: Lang, opts: MineOptions, 
 
     // 4. バーのフォルダのパネルから、右上のグループのパネルへブックマークをドラッグしている途中
     await closeAll();
-    const used = await cornerDragScene(page, join(dir, '4-corner-drag.png'), opts.cornerFolder ?? 'ツール');
+    const used = await cornerDragScene(page, join(dir, '4-corner-drag.png'), opts.cornerFolder ?? 'ゲーム');
     if (used) console.log(`  4 枚目のフォルダ: ${used}`);
 
     // 5. 設定（外観タブ）
