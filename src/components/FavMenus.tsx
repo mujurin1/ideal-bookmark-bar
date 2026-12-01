@@ -171,6 +171,7 @@ export function CornerMenu(props: { menu: CtxMenu }) {
         }
       >
         {(f) => (
+          <>
           <Show
             when={f().item.kind === 'link' ? f().item : null}
             fallback={
@@ -237,6 +238,27 @@ export function CornerMenu(props: { menu: CtxMenu }) {
               </>
             )}
           </Show>
+          {/* 余白を狙わなくても追加できるよう、項目のメニューにも「追加」を出す（この項目のすぐ後ろに入る） */}
+          <div class="ctx-sep" />
+          <button
+            class="ctx-item"
+            onClick={() =>
+              setUi({
+                ctxMenu: null,
+                favEditor: { x: m.x, y: m.y, target: 'corner', loc: { group: f().loc.group, index: f().loc.index + 1 } },
+              })
+            }
+          >
+            <span class="check" />
+            {t('corner.addLink')}
+          </button>
+          <Show when={f().loc.group === null}>
+            <button class="ctx-item" onClick={run(() => addCornerGroup({ group: null, index: f().loc.index + 1 }))}>
+              <span class="check" />
+              {t('corner.addGroup')}
+            </button>
+          </Show>
+          </>
         )}
       </Show>
     </Floating>
