@@ -1064,6 +1064,8 @@ button.danger {
   /* 背景は枠の内側だけに塗る（透明な下枠の部分まで白く塗ると、下のグレーの区切り線が隠れる） */
   background-clip: padding-box;
   color: #5f6368;
+  /* 選択で太さが変わると幅が揺れるので、常に太字 */
+  font-weight: 600;
 }
 
 .settings .settings-tabs button:hover {
@@ -1073,7 +1075,6 @@ button.danger {
 .settings .settings-tabs button.on {
   border-bottom-color: var(--edit);
   color: var(--edit);
-  font-weight: 600;
 }
 
 /* ===== 検索バーとお気に入り ===== */
