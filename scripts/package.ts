@@ -55,8 +55,16 @@ function dosTime(d: Date): { time: number; date: number } {
 const locals: Buffer[] = [];
 const centrals: Buffer[] = [];
 let offset = 0;
+/** ストアは manifest の "key" を受け付けないので、zip の manifest.json からは外す（key は開発版の ID をストア版にそろえるためのもの） */
+function fileData(name: string): Buffer {
+  const raw = readFileSync(join(DIST, name));
+  if (name !== 'manifest.json') return raw;
+  const { key: _key, ...rest } = JSON.parse(raw.toString('utf8')) as Record<string, unknown>;
+  return Buffer.from(JSON.stringify(rest, null, 2) + '\n', 'utf8');
+}
+
 for (const name of files) {
-  const data = readFileSync(join(DIST, name));
+  const data = fileData(name);
   const deflated = deflateRawSync(data, { level: 9 });
   const useDeflate = deflated.length < data.length;
   const body = useDeflate ? deflated : data;

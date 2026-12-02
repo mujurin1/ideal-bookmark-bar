@@ -102,6 +102,8 @@ corner    = { v, n }, corner_0..n-1                                   // 右上�
 
 ブックマークの ID は同じプロファイルなら変わらないので、レイアウトもそのまま戻る。
 
+`public/manifest.json` には公開鍵（`key`）が入っていて、開発版の ID はストア版と同じ `cknankliclmdfhemgldjmkcapgffodhc` になる。ストアは `key` を受け付けないので、`bun run package` は zip の manifest.json から `key` を外す。
+
 ## ファイル構成
 
 ```
