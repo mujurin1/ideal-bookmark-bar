@@ -195,12 +195,7 @@ export async function shootScenes(ctx: BrowserContext, lang: Lang, bg: Backdrop,
 
   // 4. バーのフォルダのパネルから、右上のグループのパネルへブックマークをドラッグしている途中
   await closeAll();
-  // TODO: HTML5 DnD 化（7049a7d）以降、右上のグループのパネルがドラッグ中に開かず失敗する。直すまでは前の画像を残して続ける
-  await cornerDragScene(page, join(dir, '4-corner-drag.png'), n.work).catch((e: unknown) => {
-    console.warn(`  4 枚目：撮れませんでした（前の画像を残します）: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`);
-  });
-  await page.keyboard.press('Escape');
-  await page.mouse.up();
+  await cornerDragScene(page, join(dir, '4-corner-drag.png'), n.work);
 
   // 5. 設定（外観タブ。言語の選択が見える）
   await closeAll();

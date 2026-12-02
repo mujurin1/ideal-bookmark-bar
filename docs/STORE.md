@@ -1,92 +1,17 @@
 # ストア掲載用のメモ
 
-## 画像
+## 画像と詳しい説明
 
-`bun run screenshots --theme "<Ninelooks のフォルダ>"` で `store/screenshots/<lang>/` に生成する（手順は [DEVELOPMENT.md](DEVELOPMENT.md)）。
+- 画像は `bun run screenshots` で撮り、`bun run store` でダッシュボードに入れる（手順は [DEVELOPMENT.md](DEVELOPMENT.md)）。
+  どの言語にどの画像（デモ / 本人のブックマーク）を使うかは `scripts/store-config.ts`
+- **詳しい説明**は [store/](store/) に言語ごとのプレーンテキストで置く（`ja.txt` / `en.txt`。そのまま説明欄に貼れる本文だけ）。
+  `bun run store` はファイルがある言語だけ説明を更新する。日本語は行末の「。」を付けない
+- **短い説明**（132 文字以内）は manifest の `appDesc`（`public/_locales/*/messages.json`）がストアの概要として使われる
 
-## 掲載文（Store listing）
+### 短い説明（appDesc）
 
-ストアの管理画面の「説明」にそのまま貼る。短い説明は manifest の `appDesc`（`public/_locales/*/messages.json`）がストアの概要として使われる。
-
-### 日本語
-
-**短い説明**（132 文字以内）
-
-> ブックマークバーのフォルダの中を、グリッドやアイコンの並び、見出し付きのブロックで自由にレイアウトできる新しいタブです。
-
-**詳しい説明**
-
-```
-新しいタブを上書きする拡張機能です
-Chrome のブックマークバーは書き換えません。新しいタブの中に、フォルダを開いたときの中身を自由にレイアウトできるブックマークバーを表示します
-ブックマーク自体は Chrome のものをそのまま使うので、ほかの端末との同期もいつもどおりです
-
-■ フォルダの中を、見やすく並べられます
-・リスト / グリッド / アイコンの並びを、ブロックごとに切り替えられます
-・見出しを付けて、ブロックで整理できます
-・よく使うものに背景色を付けて、目立たせられます
-
-■ 右クリックとドラッグで直感的に操作できます
-・右クリックで、表示の切り替え、名前の変更、背景色の設定ができます
-・ドラッグで並べ替えられます。フォルダやバーへの移動もそのままできます
-・右ボタンを押したまま動かすと、まとめて選択して、まとめて移動できます
-・Ctrl+Z で元に戻せます
-
-■ 新しいタブとしても使えます
-・Chrome の既定の検索エンジンで検索できます
-・お気に入り（よく使うサイト、または自分で登録したもの）を並べられます
-・今日の Google ロゴを表示します
-・右上に、自分で並べられるリンクとランチャーを置けます
-・使っている Chrome テーマの背景を、そのまま取り込めます
-
-■ そのほか
-・日本語 / English / 简体中文 / 繁體中文 / 한국어 に対応しています
-・全データをバックアップして、別の PC へ移行できます
-
-■ プライバシー
-・アフィリエイトリンクや広告は一切使用していません
-・ブックマークや閲覧履歴を外部に送信・収集することはありません
-```
-
-### English
-
-**Short description** (132 characters max)
-
-> A new tab page that lets you freely lay out what's inside your bookmarks bar folders — grids, icon rows, and titled blocks.
-
-**Detailed description**
-
-```
-This extension replaces your New Tab page.
-It does not change Chrome's own bookmarks bar. Instead, the new tab shows a bookmarks bar where you can freely lay out what you see when you open a folder.
-It uses Chrome's own bookmarks as they are, so syncing across your devices works just as before.
-
-■ Arrange folder contents the way you like
-・Switch each block between list, grid, and icon layouts.
-・Add titles to organize bookmarks into blocks.
-・Give frequently used bookmarks a background color to make them stand out.
-
-■ Intuitive right-click and drag
-・Right-click to change the layout, rename, or set a background color.
-・Drag to reorder. Moving into folders or onto the bar works too.
-・Hold the right mouse button and drag to select several bookmarks and move them together.
-・Undo with Ctrl+Z.
-
-■ A full new tab page, too
-・Search with Chrome's default search engine.
-・Show shortcuts (your most visited sites, or your own list).
-・Show today's Google logo.
-・Place your own links and a launcher at the top right.
-・Import the background of the Chrome theme you're using.
-
-■ Also
-・Available in 日本語 / English / 简体中文 / 繁體中文 / 한국어.
-・Back up all your data and move it to another PC.
-
-■ Privacy
-・No affiliate links and no ads.
-・Your bookmarks and browsing history are never sent or collected.
-```
+- ja: ブックマークバーのフォルダの中を、グリッドやアイコンの並び、見出し付きのブロックで自由にレイアウトできる新しいタブです。
+- en: A new tab page that lets you freely lay out what's inside your bookmarks bar folders — grids, icon rows, and titled blocks.
 
 ## 謝辞（ストアの説明欄には入れない）
 

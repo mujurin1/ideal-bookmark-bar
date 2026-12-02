@@ -3,6 +3,18 @@ import type { Page } from 'playwright';
 import { escapeRe, settle, shoot } from './browser.ts';
 
 /**
+ * HTML5 のドラッグ中にカーソルを (x, y) へ動かし、その位置の dragover を確実に出す。
+ * Playwright（Chromium）は要素の境目をまたいだ移動では dragenter / dragleave だけを送り、dragover を送らないことがある。
+ * 拡張は dragover で挿入線・プレビュー・重ねて待つと開く処理を更新するので、最後に 1px 動かして戻す。
+ * 実際のブラウザと違い、止まっている間は dragover が繰り返し来ないので、待つ場合も先にこれで位置を確定させる
+ */
+export async function dragMove(page: Page, x: number, y: number, steps = 1) {
+  await page.mouse.move(x, y, { steps });
+  await page.mouse.move(x + 1, y);
+  await page.mouse.move(x, y);
+}
+
+/**
  * 3 枚目：一番深いパネル（フライアウト）の上の方の連続 3 件を右ドラッグで範囲選択し、
  * 親のパネルのアイコン列（無ければグリッド、どちらも無ければリストの末尾）へ向けて左ドラッグしている途中。
  * 挿入線・プレビュー・選択の枠が互いに重ならない位置をカーソルの候補から探す（bounding box で確認）。
@@ -54,7 +66,7 @@ export async function rangeDragScene(page: Page, deep: number, file: string) {
     await page.mouse.down();
     let ok = false;
     for (const [x, y] of cands) {
-      await page.mouse.move(Math.round(x), Math.round(y), { steps: 10 });
+      await dragMove(page, Math.round(x), Math.round(y), 10);
       await page.waitForTimeout(250);
       ok = await page.evaluate(
         ({ horizontal, edge }) => {
@@ -134,11 +146,19 @@ export async function cornerDragScene(page: Page, file: string, preferred?: stri
   const src = (await page.locator('.popup[data-level="0"] .item-wrap:not([data-is-folder])').first().boundingBox())!;
   await page.mouse.move(src.x + src.width / 2, src.y + src.height / 2);
   await page.mouse.down();
-  await page.mouse.move(src.x + src.width / 2 + 12, src.y + src.height / 2 + 4, { steps: 4 });
+  await dragMove(page, src.x + src.width / 2 + 12, src.y + src.height / 2 + 4, 4);
   if (hasGroup) {
     const g = (await page.locator('.corner-group-btn').first().boundingBox())!;
-    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2, { steps: 14 });
-    await page.waitForSelector('.corner-panel', { timeout: 3000 }).catch(() => {});
+    await dragMove(page, Math.round(g.x + g.width / 2), Math.round(g.y + g.height / 2), 14);
+    const opened = await page
+      .waitForSelector('.corner-panel', { timeout: 3000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!opened) {
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+      throw new Error('4 枚目：ドラッグ中に右上のグループのパネルが開きません');
+    }
     await page.waitForTimeout(300);
   }
   // 先頭のタイル（グループが無ければ右上の先頭の項目）の左半分へ
@@ -154,7 +174,7 @@ export async function cornerDragScene(page: Page, file: string, preferred?: stri
   ];
   let ok = false;
   for (const [x, y] of cands) {
-    await page.mouse.move(Math.round(x), Math.round(y), { steps: 8 });
+    await dragMove(page, Math.round(x), Math.round(y), 8);
     await page.waitForTimeout(250);
     ok = await page.evaluate((tileLeft) => {
       const r = (el: Element | null) => el?.getBoundingClientRect() ?? null;

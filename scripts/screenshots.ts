@@ -1,5 +1,8 @@
-// Chrome ウェブストア用の画像を自動で撮る（bun run screenshots [ja en zh_CN zh_TW ko] [--skip-build]）
+// Chrome ウェブストア用の画像を自動で撮る（bun run screenshots [ja en zh_CN zh_TW ko] [--mine] [--theme <dir>] [--skip-build] [--no-doodle]）
 //
+// - 引数なし（言語・--mine・--theme が無い）: ストアに出す画像を 1 回で全部撮る。割り当ては scripts/store-config.ts
+//   - 全言語のデモ → store/screenshots/<lang>/（THEMED_DEMO の言語はインストール済みのテーマ、ほかは自作の背景）
+//   - IMAGE_SET が mine の言語（ja）を --mine で → store/screenshots-mine/<lang>/
 // - 公式の規格（https://developer.chrome.com/docs/webstore/images）:
 //   スクリーンショット 1280×800（または 640×400。最大 5 枚、角は四角でフチなし）、
 //   小さいプロモーションタイル 440×280、マーキープロモーションタイル 1400×560、
@@ -24,19 +27,85 @@ import { ALL_LANGS, OUT, OUT_MINE, ROOT, shotOptions, WORK, type Lang } from './
 import { shootLanguage } from './screenshots/demo.ts';
 import { shootMine, type MineOptions } from './screenshots/mine.ts';
 import { defaultProfileDir, findInstalledTheme, findLatestExport } from './screenshots/mineLib.ts';
+import { MINE_LANGS, THEMED_DEMO } from './store-config.ts';
+
+const args = process.argv.slice(2);
+const VALUE_OPTS = ['--theme', '--bookmarks', '--data', '--open', '--corner-folder'];
+const opt = (name: string) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+
+/** 一時プロファイルを作って fn を実行し、後で消す */
+async function withProfile<T>(prefix: string, fn: (profile: string) => Promise<T>): Promise<T> {
+  const profile = mkdtempSync(join(tmpdir(), prefix));
+  try {
+    return await fn(profile);
+  } finally {
+    try {
+      rmSync(profile, { recursive: true, force: true });
+    } catch {
+      // Chromium が閉じきる前だと消せないことがある（一時フォルダなので残っても害はない）
+    }
+  }
+}
+
+/** --mine の設定（書き出しのファイルが無ければ止まる） */
+function mineOptions(themeDir: string | undefined): MineOptions {
+  const dataFile = opt('--data') ?? findLatestExport();
+  if (!dataFile) {
+    throw new Error(
+      'ダウンロードフォルダに ideal-bookmark-bar-*.json が見つかりません。拡張の設定の「データ」タブで「書き出し」をしてから実行してください（--data でファイルを指定することもできます）。',
+    );
+  }
+  return {
+    bookmarksFile: opt('--bookmarks') ?? join(defaultProfileDir(), 'Bookmarks'),
+    dataFile,
+    themeDir,
+    openPath: (opt('--open') ?? 'ゲーム/ゲームサイト').split('/').filter(Boolean),
+    cornerFolder: opt('--corner-folder'),
+  };
+}
+
+/** 本人のデータで撮る（言語ごとに新しいプロファイル） */
+async function shootMineLangs(langs: Lang[], options: MineOptions) {
+  console.log(`• --mine（データ: ${basename(options.dataFile)}、テーマ: ${options.themeDir ? 'あり' : 'なし'}）`);
+  for (const lang of langs) {
+    await withProfile('ibb-mine-', async (profile) => {
+      console.log(`• ${lang}: スクリーンショット（本人のデータ）`);
+      await shootMine(profile, lang, options, join(WORK, 'background.png'));
+    });
+  }
+  console.log(`done → ${OUT_MINE}`);
+}
+
+/** デモデータで撮る。themeFor(lang) がテーマのフォルダ（無ければ自作の背景） */
+async function shootDemo(langs: Lang[], themeFor: (lang: Lang) => string | undefined) {
+  await withProfile('ibb-shots-', async (profile) => {
+    console.log('• ファビコンのキャッシュ（サイトを開く）');
+    await warmFavicons(profile);
+    const bgFile = join(WORK, 'background.png');
+    for (const lang of langs) {
+      const themeDir = themeFor(lang);
+      console.log(`• ${lang}: スクリーンショット${themeDir ? `（テーマ: ${themeDir}）` : ''}`);
+      await shootLanguage(profile, lang, { image: bgFile, themeDir });
+    }
+    console.log('• プロモーションタイル');
+    await promoTiles(langs, bgFile);
+  });
+  console.log(`done → ${OUT}`);
+}
 
 async function main() {
-  const args = process.argv.slice(2);
-  const VALUE_OPTS = ['--theme', '--bookmarks', '--data', '--open', '--corner-folder'];
-  const opt = (name: string) => {
-    const i = args.indexOf(name);
-    return i >= 0 ? args[i + 1] : undefined;
-  };
-  const langs = (args.filter((a, i) => !a.startsWith('--') && !VALUE_OPTS.includes(args[i - 1])) as Lang[]).filter((l) => ALL_LANGS.includes(l));
+  const langs = (args.filter((a, i) => !a.startsWith('--') && !VALUE_OPTS.includes(args[i - 1] ?? '')) as Lang[]).filter((l) => ALL_LANGS.includes(l));
   const mine = args.includes('--mine');
+  const explicitTheme = opt('--theme') ?? process.env.IBB_THEME;
+  /** 言語・--mine・--theme が無い：ストアに出す画像を全部（store-config.ts の割り当て） */
+  const all = !langs.length && !mine && !explicitTheme;
   shotOptions.showDoodle = !args.includes('--no-doodle');
-  const targets: Lang[] = langs.length ? langs : mine ? ['ja'] : [...ALL_LANGS];
-  const themeDir = opt('--theme') ?? process.env.IBB_THEME ?? (mine ? (findInstalledTheme() ?? undefined) : undefined);
+  const installedTheme = () => explicitTheme ?? findInstalledTheme() ?? undefined;
+  // 書き出しが無いと --mine は撮れないので、撮り始める前に確かめる
+  const mineOpts = all || mine ? mineOptions(installedTheme()) : undefined;
   mkdirSync(WORK, { recursive: true });
   mkdirSync(OUT, { recursive: true });
 
@@ -48,58 +117,19 @@ async function main() {
     if (r.status !== 0) throw new Error('build failed');
   }
 
-  if (mine) {
-    const dataFile = opt('--data') ?? findLatestExport();
-    if (!dataFile) {
-      throw new Error(
-        'ダウンロードフォルダに ideal-bookmark-bar-*.json が見つかりません。拡張の設定の「データ」タブで「書き出し」をしてから実行してください（--data でファイルを指定することもできます）。',
-      );
-    }
-    const options: MineOptions = {
-      bookmarksFile: opt('--bookmarks') ?? join(defaultProfileDir(), 'Bookmarks'),
-      dataFile,
-      themeDir,
-      openPath: (opt('--open') ?? 'ゲーム/ゲームサイト').split('/').filter(Boolean),
-      cornerFolder: opt('--corner-folder'),
-    };
-    console.log(`• --mine（データ: ${basename(dataFile)}、テーマ: ${themeDir ? 'あり' : 'なし'}）`);
-    for (const lang of targets) {
-      const profile = mkdtempSync(join(tmpdir(), 'ibb-mine-'));
-      try {
-        console.log(`• ${lang}: スクリーンショット（本人のデータ）`);
-        await shootMine(profile, lang, options, join(WORK, 'background.png'));
-      } finally {
-        try {
-          rmSync(profile, { recursive: true, force: true });
-        } catch {
-          // 閉じきる前だと消せないことがある
-        }
-      }
-    }
-    console.log(`done → ${OUT_MINE}`);
+  if (all) {
+    console.log(`• 全部撮る: デモ ${ALL_LANGS.join(' ')}（テーマ付き: ${THEMED_DEMO.join(' ') || 'なし'}）＋ 本人のデータ ${MINE_LANGS.join(' ') || 'なし'}`);
+    const theme = THEMED_DEMO.length ? installedTheme() : undefined;
+    if (THEMED_DEMO.length && !theme) console.warn('  ⚠ インストール済みの Chrome テーマが見つからないので、自作の背景で撮ります');
+    await shootDemo([...ALL_LANGS], (l) => (THEMED_DEMO.includes(l) ? theme : undefined));
+    if (MINE_LANGS.length) await shootMineLangs(MINE_LANGS, mineOpts!);
     return;
   }
-
-  const profile = mkdtempSync(join(tmpdir(), 'ibb-shots-'));
-  try {
-    console.log('• ファビコンのキャッシュ（サイトを開く）');
-    await warmFavicons(profile);
-    const bgFile = join(WORK, 'background.png');
-    if (themeDir) console.log(`• テーマ: ${themeDir}`);
-    for (const lang of targets) {
-      console.log(`• ${lang}: スクリーンショット`);
-      await shootLanguage(profile, lang, { image: bgFile, themeDir });
-    }
-    console.log('• プロモーションタイル');
-    await promoTiles(targets, bgFile);
-  } finally {
-    try {
-      rmSync(profile, { recursive: true, force: true });
-    } catch {
-      // Chromium が閉じきる前だと消せないことがある（一時フォルダなので残っても害はない）
-    }
+  if (mine) {
+    await shootMineLangs(langs.length ? langs : MINE_LANGS, mineOpts!);
+    return;
   }
-  console.log(`done → ${OUT}`);
+  await shootDemo(langs.length ? langs : [...ALL_LANGS], () => explicitTheme);
 }
 
 await main();

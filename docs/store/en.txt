@@ -1,0 +1,29 @@
+This extension replaces your New Tab page.
+It does not change Chrome's own bookmarks bar. Instead, the new tab shows a bookmarks bar where you can freely lay out what you see when you open a folder.
+It uses Chrome's own bookmarks as they are, so syncing across your devices works just as before.
+
+■ Arrange folder contents the way you like
+・Switch each block between list, grid, and icon layouts.
+・Add titles to organize bookmarks into blocks.
+・Give frequently used bookmarks a background color to make them stand out.
+
+■ Intuitive right-click and drag
+・Right-click to change the layout, rename, or set a background color.
+・Drag to reorder. Moving into folders or onto the bar works too.
+・Hold the right mouse button and drag to select several bookmarks and move them together.
+・Undo with Ctrl+Z.
+
+■ A full new tab page, too
+・Search with Chrome's default search engine.
+・Show shortcuts (your most visited sites, or your own list).
+・Show today's Google logo.
+・Place your own links and a launcher at the top right.
+・Import the background of the Chrome theme you're using.
+
+■ Also
+・Available in 日本語 / English / 简体中文 / 繁體中文 / 한국어.
+・Back up all your data and move it to another PC.
+
+■ Privacy
+・No affiliate links and no ads.
+・Your bookmarks and browsing history are never sent or collected.

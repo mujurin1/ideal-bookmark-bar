@@ -27,16 +27,32 @@ bun run package      # ビルド → ストア提出用の zip（下記）
 - `.map`・ドットファイル・`Thumbs.db` などは入れない（入れたファイルの一覧と除外したものが表示される）
 - 依存は増やさず、`node:zlib` で zip を書いている（Windows でもそのまま動く）
 - ビルド済みなら `bun run package --skip-build`
-- 審査の入力欄の下書きは [STORE.md](STORE.md)、プライバシーポリシーは [PRIVACY.md](PRIVACY.md) / [PRIVACY.ja.md](PRIVACY.ja.md)
+- 審査の入力欄の下書きは [STORE.md](STORE.md)、ストアの詳しい説明は [store/](store/)（`<lang>.txt`）、プライバシーポリシーは [PRIVACY.md](PRIVACY.md) / [PRIVACY.ja.md](PRIVACY.ja.md)
 
-## ストアのダッシュボードの更新（下書きまで）
+## ストアの更新（画像の撮影 → ダッシュボード）
 
-`bun run store` で、ログイン済みの Chrome（`--remote-debugging-port=9222 --user-data-dir=C:\Users\R\.chrome-store-profile`、閉じていれば起動する）を操作し、
-zip のアップロード → 登録済みの各言語の説明（STORE.md）とスクリーンショット → 全言語向け・プロモ画像 → 「下書きとして保存する」まで行う。
+ストア作業はスクリプト 2 本。どの言語にどの画像セット（`demo`：デモデータ / `mine`：本人のブックマーク）を使うか、
+デモをテーマ付きで撮る言語、全言語向けに使う言語は `scripts/store-config.ts` の 1 か所で決める（今は ja だけ mine・テーマ付き、全言語向けは en のデモ）。
 
-- `--dry-run`（読むだけ）、`--only package|listing`、`--lang ja,en`、`--global-lang en`（全言語向けに使う画像。既定はデフォルト言語）
-- 説明が同じ欄・画素まで同じ画像の欄はスキップするので、何度走らせてもよい。未登録の欄（例: ローカライズ版の無い言語）は触らない
-- 「審査のため送信」は押さない。画面は `tmp/store/run-*.png` に残る
+```sh
+bun run screenshots          # ストアに出す画像を全部撮る（全言語のデモ ＋ ja の --mine）。下記「ストア用の画像」
+bun run store --dry-run      # ダッシュボードを読むだけで、何をするかを表示
+bun run store                # zip を作る → アップロード → 説明と画像の差し替え → 下書き保存
+bun run store --submit       # ↑のあと、変更の要約を出して y/N を聞き、y なら「審査のため送信」まで
+```
+
+`bun run store` は、ログイン済みの Chrome（`--remote-debugging-port=9222 --user-data-dir=C:\Users\R\.chrome-store-profile`、閉じていれば起動する）を操作する。
+
+1. `bun run package` で zip を作る（`--skip-build` でビルドを省く。`--dry-run` では作らない）→ 下書きのバージョンが違えばアップロード
+2. ダッシュボードに登録済みの各言語: `docs/store/<lang>.txt` があれば説明を置き換え（無い言語は触らない）、
+   ローカライズ版スクリーンショットを `store-config.ts` の画像セット（`store/screenshots/<lang>/` か `store/screenshots-mine/<lang>/`）の 5 枚に置き換える（未登録なら追加）
+3. 全言語向けスクリーンショットを en のデモに置き換える。プロモーション タイル（小）・マーキーは登録済みのときだけ置き換える
+4. 「下書きとして保存する」→ 読み直して言語ごとの状態（説明・画像が手元と同じか）を表示
+
+- `--only package|listing`、`--lang ja,en`（掲載情報の言語を絞る）、`--global-lang en`（全言語向けに使う言語）
+- 説明が同じ欄・画素まで同じ画像の欄はスキップするので、何度走らせてもよい。画面は `tmp/store/run-*.png` に残る
+- 「審査のため送信」は `--submit` を付けてターミナルで `y` と答えたときだけ押す（確認のダイアログの「自動で公開する」などのチェックは変えず、表示だけする）。
+  公開設定・販売地域・プライバシーなどには触らない
 
 ## 拡張機能として読み込む
 
@@ -139,21 +155,26 @@ src/lib/font.ts, ntp.ts      文字・表示の設定
 src/lib/ui.ts                開いているメニューなどの一時状態
 src/components/              画面の部品
 src/dev/mockChrome.ts        dev サーバ用 chrome.* モック（本番ビルドには含まれない）
+scripts/package.ts           ストア提出用の zip
+scripts/store.ts             ストアのダッシュボードの更新（CDP で操作）
+scripts/store-config.ts      ストアの言語ごとの画像セット（demo / mine）・テーマ・全言語向けの言語・説明のファイル（screenshots と store で共通）
 scripts/screenshots.ts       ストア用画像の撮影（引数の処理と全体の流れ）
 scripts/screenshots/         config.ts（パス・言語・オプション）/ demoData.ts（言語ごとのデモデータ）/
                              assets.ts（自作の背景・アイコン・プロモーションタイル）/ browser.ts（起動・ファビコンのキャッシュ・撮影の共通処理）/
                              scenes.ts（範囲選択のドラッグ・右上へのドラッグの場面と、重ならない位置探し）/
                              demo.ts（デモデータで撮る）/ mine.ts・mineLib.ts（--mine：本人のデータで撮る）
 tests/                       純粋関数のテスト（fixtures/ に Doodle の実際の応答）
+docs/STORE.md                ストアの審査の入力欄の下書き（単一の目的・権限・データの使用など）
+docs/store/<lang>.txt        ストアの詳しい説明（そのまま貼れる本文。bun run store が使う）
 ```
 
 ## ストア用の画像（スクリーンショット・プロモーションタイル・アイコン）
 
 ```sh
-bun run screenshots                       # 全言語（ja en zh_CN zh_TW ko）
-bun run screenshots ja en                 # 言語を絞る
+bun run screenshots                       # ストアに出す画像を全部（全言語のデモ ＋ ja の --mine。store-config.ts の割り当て）
+bun run screenshots ja en                 # デモだけ、言語を絞る
 bun run screenshots --skip-build          # ビルドを省く
-bun run screenshots --theme "<Chrome テーマのフォルダ>"   # そのテーマの背景と色で撮る（環境変数 IBB_THEME でも可）
+bun run screenshots --theme "<Chrome テーマのフォルダ>"   # デモを全言語そのテーマの背景と色で撮る（環境変数 IBB_THEME でも可）
 ```
 
 ### 自分のブックマークとデータで撮る（--mine）
@@ -182,6 +203,8 @@ bun run screenshots --mine en --open "ゲーム/ゲームサイト"   # 言語�
 - 言語は拡張の設定では固定せず（「自動」のまま）、Chromium の `--lang` だけで切り替える。
 - 仕組み: dist を `--load-extension` した Chromium（一時プロファイル）で、`chrome.bookmarks.create` と storage にデモデータを入れて撮る。
   ファビコンを出すため、最初にデモのサイトを一度開いてキャッシュさせる（ネットワークが必要）。
+  ドラッグの場面は HTML5 のドラッグを `page.mouse` で行う。Playwright（Chromium）は要素の境目をまたぐ移動で dragover を送らないことがあり、
+  止まっている間も dragover が繰り返し来ないので、`scenes.ts` の `dragMove` で最後に 1px 動かして戻し、その位置の dragover を出す（右上のグループに重ねて待つと開くのもこれで動く）。
   今日のロゴ（Doodle）は拡張の通常の取得で表示し、画像の読み込みを待ってから撮る（取得できなければ「ロゴが無い日」と同じく Google のロゴ）。
   ロゴを隠したいときは `--no-doodle`。
 - 背景: `--theme` が無ければ、スクリプトが SVG で自作した背景画像（`store/.tmp/background.png`）を使う。

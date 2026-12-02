@@ -1,23 +1,30 @@
-// Chrome ウェブストアのデベロッパー ダッシュボードで、更新の下書きを作る（bun run store [--dry-run] [--only package|listing] [--lang ja,en] [--global-lang en]）
+// Chrome ウェブストアのデベロッパー ダッシュボードで、更新の下書きを作る
+// （bun run store [--dry-run] [--submit] [--skip-build] [--only package|listing] [--lang ja,en] [--global-lang en]）
 //
 // - ログイン済みの Chrome（--remote-debugging-port=9222）に CDP でつなぐ。ポートが開いていなければ同じ引数で Chrome を起動して待つ
 //   （初回はその Chrome でダッシュボードにログインしておく。browser.close() は CDP 接続を切るだけでブラウザは閉じない）
+// - 画像と説明の割り当ては scripts/store-config.ts（bun run screenshots と共通）
 // - 手順:
+//   0. bun run package で zip を作る（--skip-build ならビルドを省く。--dry-run では作らない）
 //   1. パッケージ: store/ideal-bookmark-bar-<public/manifest.json の version>.zip をアップロード（下書きが既にその version ならスキップ）
 //   2. 掲載情報: ダッシュボードに登録済みの各言語について
-//      - docs/STORE.md に「詳しい説明」があれば説明欄を置き換える（同じならスキップ。無い言語は触らない）
-//      - ローカライズ版スクリーンショットが登録されていれば、全部消して store/screenshots/<lang>/ の 5 枚に置き換える
-//   3. 全言語向けスクリーンショット・プロモーション タイル（小）・マーキーは、登録されていれば --global-lang の画像に置き換える
-//      （既定はダッシュボードのデフォルト言語。ローカライズ版の無い言語の利用者はこれを見る）
+//      - docs/store/<lang>.txt があれば説明欄を置き換える（同じならスキップ。無い言語は触らない）
+//      - ローカライズ版スクリーンショットを全部消して、IMAGE_SET の画像（demo: store/screenshots/<lang>/、mine: store/screenshots-mine/<lang>/）の 5 枚に置き換える
+//        （未登録なら追加する）
+//   3. 全言語向けスクリーンショットを --global-lang（既定は store-config.ts の GLOBAL_LANG）のデモの画像に置き換える
+//      （ローカライズ版の無い言語の利用者はこれを見る）。プロモーション タイル（小）・マーキーは登録されていれば置き換え、未登録なら触らない
 //   4. 「下書きとして保存する」を押す
-// - 「審査のため送信」は押さない（このスクリプトには入れない）。提出は手で行う。公開設定・販売地域・プライバシーなどにも触らない
+//   5. --submit のときだけ: 変更の要約を出し、ターミナルで y/N を聞き、y なら「審査のため送信」を押して確認のダイアログも進め、送信後のステータスを出す
+// - --submit が無ければ「審査のため送信」は押さない。公開設定・販売地域・プライバシーなどには触らない
 // - 各段階の画面を tmp/store/ に残し、最後に変更点の要約を出す。冪等: 説明が同じ・画像が画素まで同じ欄はスキップする
 // - --dry-run: ダッシュボードを読むだけで、何をするかを表示する（言語の切り替えはするが、入力・アップロード・保存はしない）
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Locator, type Page } from 'playwright';
+import { descriptionFile, GLOBAL_LANG as DEFAULT_GLOBAL_LANG, IMAGE_SET, screenshotDir, type Lang } from './store-config.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = join(ROOT, 'tmp', 'store');
@@ -29,16 +36,13 @@ const ITEM = 'cknankliclmdfhemgldjmkcapgffodhc';
 const BASE = `https://chrome.google.com/webstore/devconsole/${PUBLISHER}/${ITEM}/edit`;
 
 /** store の lang ⇔ ダッシュボードの言語（option の data-value とラベル） */
-const LANGS = [
+const LANGS: readonly { lang: Lang; value: string; label: string }[] = [
   { lang: 'en', value: 'en', label: '英語 – en' },
   { lang: 'ja', value: 'ja', label: '日本語 – ja' },
   { lang: 'zh_CN', value: 'zh-CN', label: '中国語 (中国) – zh-CN' },
   { lang: 'zh_TW', value: 'zh-TW', label: '中国語 (台湾) – zh-TW' },
   { lang: 'ko', value: 'ko', label: '韓国語 – ko' },
-] as const;
-type Lang = (typeof LANGS)[number]['lang'];
-/** docs/STORE.md の見出し → lang */
-const STORE_MD_HEADINGS: Record<string, Lang> = { 日本語: 'ja', English: 'en', '简体中文': 'zh_CN', '繁體中文': 'zh_TW', 한국어: 'ko' };
+];
 const SCREENSHOT_NAMES = ['1-panel', '2-context-menu', '3-range-drag', '4-corner-drag', '5-settings'];
 const PROMO_SMALL = 'promo-small-440x280.png';
 const PROMO_MARQUEE = 'promo-marquee-1400x560.png';
@@ -59,12 +63,14 @@ const opt = (name: string) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 const DRY = args.includes('--dry-run');
+const SUBMIT = args.includes('--submit');
+if (DRY && SUBMIT) throw new Error('--dry-run と --submit は一緒に使えません');
 const ONLY = opt('--only');
 if (ONLY && ONLY !== 'package' && ONLY !== 'listing') throw new Error('--only は package か listing');
 const LANG_FILTER = opt('--lang')?.split(',').map((s) => s.trim()) as Lang[] | undefined;
 for (const l of LANG_FILTER ?? []) if (!LANGS.some((x) => x.lang === l)) throw new Error(`--lang に知らない言語: ${l}`);
-const GLOBAL_LANG = opt('--global-lang') as Lang | undefined;
-if (GLOBAL_LANG && !LANGS.some((x) => x.lang === GLOBAL_LANG)) throw new Error(`--global-lang に知らない言語: ${GLOBAL_LANG}`);
+const GLOBAL_LANG = (opt('--global-lang') as Lang | undefined) ?? DEFAULT_GLOBAL_LANG;
+if (!LANGS.some((x) => x.lang === GLOBAL_LANG)) throw new Error(`--global-lang に知らない言語: ${GLOBAL_LANG}`);
 
 const summary: string[] = [];
 const log = (s: string) => console.log(s);
@@ -85,35 +91,30 @@ async function shot(page: Page | Locator, name: string) {
 const version = (JSON.parse(readFileSync(join(ROOT, 'public', 'manifest.json'), 'utf8')) as { version: string }).version;
 const zipPath = join(ROOT, 'store', `ideal-bookmark-bar-${version}.zip`);
 
-/** docs/STORE.md の各言語の「詳しい説明」（見出し「### 日本語」などの節で、「詳しい説明 / Detailed description」の直後のコードブロック） */
+/** docs/store/<lang>.txt の詳しい説明（ファイルがある言語だけ） */
 function readDescriptions(): Partial<Record<Lang, string>> {
-  const md = readFileSync(join(ROOT, 'docs', 'STORE.md'), 'utf8').replace(/\r\n/g, '\n');
   const out: Partial<Record<Lang, string>> = {};
-  for (const part of md.split(/^### /m).slice(1)) {
-    const heading = part.slice(0, part.indexOf('\n')).trim();
-    const lang = STORE_MD_HEADINGS[heading];
-    if (!lang) continue;
-    const m = /(?:詳しい説明|Detailed description)\*\*\s*\n+```[^\n]*\n([\s\S]*?)\n```/.exec(part);
-    if (m) out[lang] = m[1]!;
+  for (const { lang } of LANGS) {
+    const f = descriptionFile(lang);
+    if (existsSync(f)) out[lang] = norm(readFileSync(f, 'utf8'));
   }
   return out;
 }
 
-/** store/screenshots/<lang>/ のスクリーンショット 5 枚（1-〜5- で始まる png。名前が想定と違えば警告） */
-function screenshotFiles(lang: Lang): string[] {
-  const dir = join(ROOT, 'store', 'screenshots', lang);
-  if (!existsSync(dir)) throw new Error(`${relative(ROOT, dir)} がありません（bun run screenshots ${lang}）`);
+/** 画像セットのスクリーンショット 5 枚（1-〜5- で始まる png。名前が想定と違えば警告） */
+function screenshotFiles(dir: string): string[] {
+  if (!existsSync(dir)) throw new Error(`${relative(ROOT, dir)} がありません（bun run screenshots）`);
   const files = readdirSync(dir)
     .filter((f) => /^[1-5]-.+\.png$/.test(f))
     .sort();
   if (files.length !== 5 || new Set(files.map((f) => f[0])).size !== 5) throw new Error(`${relative(ROOT, dir)} に 1-〜5- の png が 5 枚そろっていません: ${files.join(', ')}`);
   const odd = files.filter((f) => !SCREENSHOT_NAMES.includes(f.replace(/\.png$/, '')));
-  if (odd.length) log(`  ⚠ ${lang}: 想定と違う名前の画像があります（古い撮影の残りかもしれません）: ${odd.join(', ')}`);
+  if (odd.length) log(`  ⚠ ${relative(ROOT, dir)}: 想定と違う名前の画像があります（古い撮影の残りかもしれません）: ${odd.join(', ')}`);
   return files.map((f) => join(dir, f));
 }
 
 function promoFile(lang: Lang, name: string): string {
-  const p = join(ROOT, 'store', 'screenshots', lang, name);
+  const p = join(screenshotDir(lang, 'demo'), name);
   if (!existsSync(p)) throw new Error(`${relative(ROOT, p)} がありません`);
   return p;
 }
@@ -288,6 +289,9 @@ async function waitCount(sec: Locator, n: number, what: string) {
   throw new Error(`${what}: 画像が ${n} 枚になりません（今 ${await imageCount(sec)} 枚）`);
 }
 
+/** 再圧縮の誤差を超えて違う画素（どれかのチャンネルが 48 より違う）がこれより多ければ別の絵とみなす（平均だけだと、メニューの文言 1 つの違いなどを見逃す） */
+const MAX_STRONG_DIFF = 30;
+
 /**
  * 欄の画像が files と同じ並びで同じ絵か（ストアは PNG を再圧縮するのでバイトは変わる。ページ内の canvas で画素を比べる）
  * 画像は data URL で読むので、キャンバスは汚染されない
@@ -309,14 +313,24 @@ async function sameImages(page: Page, sec: Locator, files: string[]): Promise<bo
           return x.getImageData(0, 0, im.width, im.height).data;
         };
         const [p, q] = [await pixels(a), await pixels(b)];
-        if (p.length !== q.length) return Infinity;
+        if (p.length !== q.length) return { mean: Infinity, strong: Infinity };
         let sum = 0;
-        for (let k = 0; k < p.length; k++) sum += Math.abs(p[k]! - q[k]!);
-        return sum / p.length;
+        let strong = 0;
+        for (let k = 0; k < p.length; k += 4) {
+          let m = 0;
+          for (let c = 0; c < 4; c++) {
+            const d = Math.abs(p[k + c]! - q[k + c]!);
+            sum += d;
+            if (d > m) m = d;
+          }
+          if (m > 48) strong++;
+        }
+        return { mean: sum / p.length, strong };
       },
       [remote.toString('base64'), readFileSync(f).toString('base64')] as const,
     );
-    if (diff > 0.5) return false;
+    if (process.env.IBB_STORE_DEBUG) log(`    （比較 ${relative(ROOT, f)}: 平均の差 ${diff.mean.toFixed(3)}、大きく違う画素 ${diff.strong}）`);
+    if (diff.mean > 0.5 || diff.strong > MAX_STRONG_DIFF) return false;
   }
   return true;
 }
@@ -356,13 +370,17 @@ async function replaceImages(page: Page, key: SectionKey, files: string[], what:
 
 const norm = (s: string) => s.replace(/\r\n/g, '\n').trim();
 
+/** 言語ごとのローカライズ版スクリーンショット（IMAGE_SET の画像セット） */
+const localizedDir = (lang: Lang) => screenshotDir(lang);
+const rel = (f: string) => relative(ROOT, f).replace(/\\/g, '/');
+
 async function stepListing(page: Page) {
   log('\n■ ストアの掲載情報');
   const descriptions = readDescriptions();
   await open(page, 'listing');
   const langs = await dashboardLangs(page);
   log(`  ダッシュボードの言語: ${langs.map((l) => l.label).join(' / ')}`);
-  const targets: { lang: Lang; value: string; label: string; isDefault: boolean }[] = [];
+  const targets: { lang: Lang; value: string; label: string }[] = [];
   for (const l of langs) {
     const m = LANGS.find((x) => x.value === l.value);
     if (!m) {
@@ -370,14 +388,13 @@ async function stepListing(page: Page) {
       continue;
     }
     if (LANG_FILTER && !LANG_FILTER.includes(m.lang)) continue;
-    targets.push({ lang: m.lang, value: l.value, label: m.label, isDefault: l.isDefault });
+    targets.push({ lang: m.lang, value: l.value, label: m.label });
   }
-  const def = langs.find((l) => l.isDefault);
-  const globalLang: Lang = GLOBAL_LANG ?? LANGS.find((x) => x.value === def?.value)?.lang ?? 'en';
 
   let dirty = false;
   for (const t of targets) {
-    log(`\n  ● ${t.label}（store/screenshots/${t.lang}）`);
+    const dir = localizedDir(t.lang);
+    log(`\n  ● ${t.label}（説明: ${t.lang in descriptions ? rel(descriptionFile(t.lang)) : 'なし'} / 画像: ${IMAGE_SET[t.lang]} = ${rel(dir)}）`);
     await selectLang(page, t.value, t.label);
     await shot(page, `listing-${t.lang}`);
 
@@ -386,32 +403,28 @@ async function stepListing(page: Page) {
     const cur = await ta.inputValue();
     const want = descriptions[t.lang];
     if (want === undefined) {
-      log(`  説明: STORE.md に無いので触らない（今 ${cur.length} 文字）`);
+      log(`  説明: docs/store/${t.lang}.txt が無いので触らない（今 ${cur.length} 文字）`);
     } else if (norm(cur) === norm(want)) {
-      log(`  説明: STORE.md と同じなのでスキップ`);
+      log(`  説明: docs/store/${t.lang}.txt と同じなのでスキップ`);
     } else if (DRY) {
       log(`  [dry-run] 説明を置き換える（${cur.length} → ${want.length} 文字）`);
     } else {
       await ta.fill(want);
       await ta.blur();
       if (norm(await ta.inputValue()) !== norm(want)) throw new Error(`${t.lang}: 説明の入力が反映されません`);
-      done(`${t.label}: 説明を STORE.md の内容に置き換え（${cur.length} → ${want.length} 文字）`);
+      done(`${t.label}: 説明を docs/store/${t.lang}.txt に置き換え（${cur.length} → ${want.length} 文字）`);
       dirty = true;
     }
 
-    // ローカライズ版スクリーンショット
+    // ローカライズ版スクリーンショット（未登録なら追加する）
     const loc = await imageCount(await section(page, 'localized'));
-    if (loc === 0) {
-      log('  ローカライズ版スクリーンショット: 未登録なので触らない（全言語向けが使われる）');
-    } else {
-      const files = screenshotFiles(t.lang);
-      if (await replaceImages(page, 'localized', files, `localized-${t.lang}`)) {
-        if (DRY) {
-          log(`  [dry-run] ローカライズ版スクリーンショット ${loc} 枚を消して ${files.map((f) => relative(ROOT, f)).join(', ')} を入れる`);
-        } else {
-          done(`${t.label}: ローカライズ版スクリーンショット ${loc} 枚 → store/screenshots/${t.lang}/ の 5 枚`);
-          dirty = true;
-        }
+    const files = screenshotFiles(dir);
+    if (await replaceImages(page, 'localized', files, `localized-${t.lang}`)) {
+      const what = loc ? `${loc} 枚 → ${rel(dir)}/ の 5 枚` : `未登録 → ${rel(dir)}/ の 5 枚を追加`;
+      if (DRY) log(`  [dry-run] ローカライズ版スクリーンショット: ${what}`);
+      else {
+        done(`${t.label}: ローカライズ版スクリーンショット ${what}`);
+        dirty = true;
       }
     }
     if (dirty && !DRY) {
@@ -421,52 +434,157 @@ async function stepListing(page: Page) {
   }
 
   // 全言語向け（今の言語のまま操作する。--lang で絞っていても、全言語向けは対象にする）
-  log(`\n  ● 全言語向け（store/screenshots/${globalLang}${GLOBAL_LANG ? '' : '：ダッシュボードのデフォルト言語'}）`);
+  const gdir = screenshotDir(GLOBAL_LANG, 'demo');
+  log(`\n  ● 全言語向け（${rel(gdir)}）`);
   const globalJobs: [SectionKey, string, () => string[]][] = [
-    ['global', '全言語向けスクリーンショット', () => screenshotFiles(globalLang)],
-    ['promoSmall', 'プロモーション タイル（小）', () => [promoFile(globalLang, PROMO_SMALL)]],
-    ['marquee', 'マーキー プロモーション タイル', () => [promoFile(globalLang, PROMO_MARQUEE)]],
+    ['global', '全言語向けスクリーンショット', () => screenshotFiles(gdir)],
+    ['promoSmall', 'プロモーション タイル（小）', () => [promoFile(GLOBAL_LANG, PROMO_SMALL)]],
+    ['marquee', 'マーキー プロモーション タイル', () => [promoFile(GLOBAL_LANG, PROMO_MARQUEE)]],
   ];
   for (const [key, name, files] of globalJobs) {
     const n = await imageCount(await section(page, key));
-    if (n === 0) {
+    if (n === 0 && key !== 'global') {
       log(`  ${name}: 未登録なので触らない`);
       continue;
     }
     const fs = files();
-    if (!(await replaceImages(page, key, fs, `${key}-${globalLang}`))) continue;
+    if (!(await replaceImages(page, key, fs, `${key}-${GLOBAL_LANG}`))) continue;
     if (DRY) {
-      log(`  [dry-run] ${name} ${n} 枚を消して ${fs.map((f) => relative(ROOT, f)).join(', ')} を入れる`);
+      log(`  [dry-run] ${name} ${n} 枚を消して ${fs.map(rel).join(', ')} を入れる`);
       continue;
     }
-    done(`${name}: ${n} 枚 → store/screenshots/${globalLang}/ の ${fs.length} 枚`);
+    done(`${name}: ${n} 枚 → ${rel(gdir)}/ の ${fs.length} 枚`);
     dirty = true;
   }
   if (dirty && !DRY) await saveDraft(page, 'global');
 }
 
-/** 最後に読み直して、各言語の状態を表示する */
-async function verify(page: Page) {
+/** 最後に読み直して、各言語の状態を表示する（表示した行を返す） */
+async function verify(page: Page): Promise<string[]> {
   log('\n■ 確認（読み直し）');
+  const lines: string[] = [];
+  const add = (s: string) => {
+    lines.push(s);
+    log(`  ${s}`);
+  };
   const descriptions = readDescriptions();
+  add(`パッケージの下書き: ${(await draftVersionOf(page)) ?? '?'}`);
   await page.reload();
   await open(page, 'listing');
+  add(await itemStatus(page));
   for (const l of await dashboardLangs(page)) {
     const m = LANGS.find((x) => x.value === l.value);
     if (!m) continue;
     await selectLang(page, l.value, m.label);
     const desc = await page.locator('textarea').first().inputValue();
     const want = descriptions[m.lang];
-    const same = want === undefined ? '（STORE.md に無し）' : norm(desc) === norm(want) ? '= STORE.md' : '≠ STORE.md';
-    log(`  ${l.label}: 説明 ${desc.length} 文字 ${same} / ローカライズ版スクリーンショット ${await imageCount(await section(page, 'localized'))} 枚`);
+    const same = want === undefined ? '（docs/store に無し）' : norm(desc) === norm(want) ? '= docs/store' : '≠ docs/store';
+    const sec = await section(page, 'localized');
+    const n = await imageCount(sec);
+    const dir = localizedDir(m.lang);
+    const imgs = n === 0 ? '' : existsSync(dir) && (await sameImages(page, sec, screenshotFiles(dir))) ? ` = ${rel(dir)}` : ' ≠ 手元の画像';
+    add(`${l.label}: 説明 ${desc.length} 文字 ${same} / ローカライズ版スクリーンショット ${n} 枚${imgs}`);
   }
-  log(
-    `  全言語向けスクリーンショット ${await imageCount(await section(page, 'global'))} 枚 / プロモーション タイル（小） ${await imageCount(await section(page, 'promoSmall'))} 枚 / マーキー ${await imageCount(await section(page, 'marquee'))} 枚`,
+  const gsec = await section(page, 'global');
+  const gdir = screenshotDir(GLOBAL_LANG, 'demo');
+  const gsame = (await sameImages(page, gsec, screenshotFiles(gdir))) ? ` = ${rel(gdir)}` : ' ≠ 手元の画像';
+  add(
+    `全言語向けスクリーンショット ${await imageCount(gsec)} 枚${gsame} / プロモーション タイル（小） ${await imageCount(await section(page, 'promoSmall'))} 枚 / マーキー ${await imageCount(await section(page, 'marquee'))} 枚`,
   );
   await shot(page, 'verify');
+  return lines;
+}
+
+// ---- 5. 審査のため送信（--submit のときだけ） ----
+const submitButton = (page: Page) => page.getByRole('button', { name: '審査のため送信', exact: true });
+
+/** ページ上部の「ステータス: …」 */
+async function itemStatus(page: Page): Promise<string> {
+  const text = await page.locator('body').innerText();
+  return /ステータス:[^\n]*/.exec(text)?.[0] ?? 'ステータス: ?';
+}
+
+async function draftVersionOf(page: Page): Promise<string | undefined> {
+  await open(page, 'package');
+  return (await draftVersion(page)).draft;
+}
+
+async function ask(q: string): Promise<boolean> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return /^y(es)?$/i.test((await rl.question(q)).trim());
+  } finally {
+    rl.close();
+  }
+}
+
+const oneLine = (s: string, max: number) => s.replace(/\s*\n\s*/g, ' / ').slice(0, max);
+
+async function submit(page: Page, state: string[]) {
+  log('\n■ 審査のため送信（--submit）');
+  log('  今回の変更:');
+  log(summary.length ? summary.map((s) => `    - ${s}`).join('\n') : '    （変更なし）');
+  log('  ダッシュボードの状態:');
+  log(state.map((s) => `    - ${s}`).join('\n'));
+  await open(page, 'listing');
+  const btn = submitButton(page);
+  await btn.waitFor({ timeout: 10000 });
+  if (!(await btn.isEnabled())) {
+    await shot(page, 'submit-disabled');
+    throw new Error('「審査のため送信」が押せません（ダッシュボードの「送信できない理由」を確認してください）');
+  }
+  if (!(await ask('\n  この内容で「審査のため送信」を押しますか？ [y/N] '))) {
+    log('  送信しませんでした（下書きは保存済み）');
+    return;
+  }
+  const before = await itemStatus(page);
+  await btn.click();
+  // 確認のダイアログ（自動公開のチェックなどはそのまま。内容を表示してから送信を押す）
+  const dlg = page
+    .getByRole('dialog')
+    .filter({ has: page.getByRole('button', { name: /送信/ }) })
+    .last();
+  await dlg.waitFor({ timeout: 15000 });
+  await page.waitForTimeout(500);
+  await shot(page, 'submit-dialog');
+  log(`  確認のダイアログ: ${oneLine(await dlg.innerText(), 400)}`);
+  const checks = await dlg
+    .locator('input[type=checkbox], [role=checkbox]')
+    .evaluateAll((els) =>
+      els.map(
+        (e) =>
+          `${(e.closest('label') as HTMLElement | null)?.innerText.trim() || e.getAttribute('aria-label') || '?'}: ${e instanceof HTMLInputElement ? e.checked : e.getAttribute('aria-checked')}`,
+      ),
+    );
+  if (checks.length) log(`  チェック（変えない）: ${checks.join(' / ')}`);
+  await dlg.getByRole('button', { name: /送信/ }).last().click();
+  // 送信後のお知らせ（OK / 閉じる）があれば閉じて、ステータスが変わるのを待つ
+  for (let i = 0; i < 30; i++) {
+    await page.waitForTimeout(1000);
+    const notice = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: /^(OK|閉じる|完了)$/ }) });
+    if (await notice.count()) {
+      await shot(page, 'submit-notice');
+      log(`  お知らせ: ${oneLine(await notice.last().innerText(), 300)}`);
+      await notice.last().getByRole('button', { name: /^(OK|閉じる|完了)$/ }).first().click();
+    }
+    if ((await itemStatus(page)) !== before) break;
+  }
+  await page.reload();
+  await open(page, 'listing');
+  await shot(page, 'submit-after');
+  done(`審査のため送信（${before} → ${await itemStatus(page)}）`);
 }
 
 // ---- main ----
+if (!DRY && ONLY !== 'listing') {
+  log('• bun run package');
+  const r = spawnSync('bun', ['scripts/package.ts', ...(args.includes('--skip-build') ? ['--skip-build'] : [])], {
+    cwd: ROOT,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  });
+  if (r.status !== 0) throw new Error('bun run package が失敗しました');
+}
 await ensureChrome();
 const browser = await chromium.connectOverCDP(CDP);
 try {
@@ -476,11 +594,12 @@ try {
   log(`${DRY ? '[dry-run] ' : ''}対象: ${ITEM}（version ${version}）`);
   if (ONLY !== 'listing') await stepPackage(page);
   if (ONLY !== 'package') await stepListing(page);
-  if (!DRY && summary.length) await verify(page);
+  const state = !DRY && (summary.length || SUBMIT) ? await verify(page) : [];
+  if (SUBMIT) await submit(page, state);
   log('\n■ 変更点');
   log(summary.length ? summary.map((s) => `  - ${s}`).join('\n') : DRY ? '  （dry-run のため変更なし）' : '  （変更なし）');
   log(`  画面: ${relative(ROOT, SHOTS)}/run-*.png`);
-  if (!DRY) log('  「審査のため送信」はダッシュボードで内容を確認してから手で押してください');
+  if (!DRY && !SUBMIT) log('  「審査のため送信」は押していません。内容を確認してから、ダッシュボードで押すか bun run store --submit');
 } finally {
   await browser.close().catch(() => {}); // CDP 接続を切るだけ（ブラウザは閉じない）
 }
