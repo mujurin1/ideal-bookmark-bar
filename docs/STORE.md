@@ -17,7 +17,8 @@
 **詳しい説明**
 
 ```
-いつものブックマークバーはそのままに、フォルダを開いたときの中身を自由にレイアウトできる新しいタブです。
+新しいタブを上書きする拡張機能です。
+Chrome のブックマークバーは書き換えません。新しいタブの中に、フォルダを開いたときの中身を自由にレイアウトできるブックマークバーを表示します。
 ブックマーク自体は Chrome のものをそのまま使うので、ほかの端末との同期もいつもどおりです。
 
 ■ フォルダの中を、見やすく並べられます
@@ -56,7 +57,8 @@
 **Detailed description**
 
 ```
-Keep your familiar bookmarks bar, and freely lay out what you see when you open a folder.
+This extension replaces your New Tab page.
+It does not change Chrome's own bookmarks bar. Instead, the new tab shows a bookmarks bar where you can freely lay out what you see when you open a folder.
 It uses Chrome's own bookmarks as they are, so syncing across your devices works just as before.
 
 ■ Arrange folder contents the way you like
