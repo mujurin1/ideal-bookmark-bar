@@ -475,7 +475,6 @@ function DataSettings() {
   // 書き出したファイルをこのセクションに落としても読み込める（ページ全体のドロップ処理には渡さない）
   return (
     <section
-      classList={{ 'drop-target': dropping() }}
       onDragOver={(e) => {
         if (!hasFiles(e)) return;
         e.preventDefault();
@@ -506,7 +505,10 @@ function DataSettings() {
         </div>
       </div>
       <p class="hint">{t('settings.dataHint')}</p>
-      <p class="hint">{t('settings.importDrop')}</p>
+      {/* セクションのどこに落としてもよいが、落とし先として目に見える枠を出す（クリックでもファイルを選べる） */}
+      <button type="button" class="drop-zone" classList={{ on: dropping() }} onClick={() => importInput.click()}>
+        {t('settings.importDrop')}
+      </button>
       <input
         ref={importInput}
         type="file"

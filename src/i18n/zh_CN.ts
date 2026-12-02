@@ -221,7 +221,7 @@ export const zh_CN: Messages = {
   'settings.backup': '备份',
   'settings.export': '导出',
   'settings.import': '导入…',
-  'settings.importDrop': '也可以将导出的文件拖到此处导入。',
+  'settings.importDrop': '将导出的 .json 文件拖放到此处（或点击选择）',
   'settings.dataHint': '导出此扩展程序的全部设置（布局、突出显示、背景图片、主题、文字、页面设置和快捷方式），不包括书签本身。',
 
   'import.confirm': '将用文件内容覆盖以下项目：\n\n{items}\n\n要继续吗？',
