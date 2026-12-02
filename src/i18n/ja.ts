@@ -269,6 +269,9 @@ export const ja: Messages = {
   'settings.cornerReset': 'リセット',
   'settings.cornerResetConfirm': '右上のリンクを最初の状態に戻しますか？（Ctrl+Z で元に戻せます）',
   'import.corner': '右上のリンク（{n} 件）',
+  'help.cat.general': '全般',
+  'help.cat.panel': 'パネル',
+  'help.cat.search': '検索欄',
   'help.undo.key': '{mod}+Z / {mod}+Y',
   'help.undo': '元に戻す / やり直す（移動・名前の変更・表示の切り替えなど。{mod}+Shift+Z でもやり直せます）',
   'help.rangeSel.key': '右ボタンでドラッグ',
@@ -282,7 +285,7 @@ export const ja: Messages = {
   'help.resize.key': 'パネルの右端',
   'help.resize': 'ドラッグで幅を変更、ダブルクリックで元に戻す',
   'help.search.key': 'Alt+Enter / {mod}+Enter',
-  'help.search': '検索欄で、新しいタブで検索',
+  'help.search': '新しいタブで検索',
   'help.newTab.key': '中クリック / {mod}+クリック',
   'help.newTab': 'リンクを新しいタブで開く',
 };

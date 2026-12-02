@@ -497,23 +497,34 @@ function DataSettings() {
   );
 }
 
-/** 操作タブ：気づきにくい操作の一覧 */
-const HELP_ITEMS = ['undo', 'rangeSel', 'group', 'dwell', 'esc', 'resize', 'search', 'newTab'] as const;
+/** 操作タブ：気づきにくい操作の一覧（種類ごと） */
+const HELP_SECTIONS = [
+  { title: 'help.cat.general', items: ['undo', 'dwell', 'esc', 'newTab'] },
+  { title: 'help.cat.panel', items: ['rangeSel', 'group', 'resize'] },
+  { title: 'help.cat.search', items: ['search'] },
+] as const;
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 
 function HelpSettings() {
   return (
-    <section>
-      <dl class="help-list">
-        <For each={HELP_ITEMS}>
-          {(k) => (
-            <>
-              <dt>{t(`help.${k}.key`, { mod: MOD })}</dt>
-              <dd>{t(`help.${k}`, { mod: MOD })}</dd>
-            </>
-          )}
-        </For>
-      </dl>
-    </section>
+    <For each={HELP_SECTIONS}>
+      {(sec) => (
+        <section>
+          <div class="sec-head">
+            <h3>{t(sec.title)}</h3>
+          </div>
+          <dl class="help-list">
+            <For each={sec.items}>
+              {(k) => (
+                <>
+                  <dt>{t(`help.${k}.key`, { mod: MOD })}</dt>
+                  <dd>{t(`help.${k}`, { mod: MOD })}</dd>
+                </>
+              )}
+            </For>
+          </dl>
+        </section>
+      )}
+    </For>
   );
 }

@@ -284,6 +284,9 @@ export const en = {
   'settings.cornerReset': 'Reset',
   'settings.cornerResetConfirm': 'Reset the top-right links to the defaults? (You can undo with Ctrl+Z)',
   'import.corner': 'Top-right links ({n})',
+  'help.cat.general': 'General',
+  'help.cat.panel': 'Panels',
+  'help.cat.search': 'Search box',
   'help.undo.key': '{mod}+Z / {mod}+Y',
   'help.undo': 'Undo / redo moves, renames, display changes and more ({mod}+Shift+Z also redoes)',
   'help.rangeSel.key': 'Right-drag',
@@ -297,7 +300,7 @@ export const en = {
   'help.resize.key': 'Right edge of a panel',
   'help.resize': 'Drag to change the width, double-click to reset it',
   'help.search.key': 'Alt+Enter / {mod}+Enter',
-  'help.search': 'Search in a new tab (in the search box)',
+  'help.search': 'Search in a new tab',
   'help.newTab.key': 'Middle-click / {mod}+click',
   'help.newTab': 'Open a link in a new tab',
 };
