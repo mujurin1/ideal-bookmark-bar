@@ -21,7 +21,7 @@ Turn off **Show bookmarks bar** in Chrome's menu → Bookmarks and lists (`Ctrl+
 
 - **Bar**: click a folder to open its menu. While a menu is open, hover another folder to switch. Click outside or press Esc to close.
   Items that don't fit go into `»` on the right, and **Other bookmarks** is shown at the right end.
-- **Links**: click to open in this tab; middle-click or Ctrl+click to open in a new tab.
+- **Links**: click to open in this tab; middle-click or Ctrl+click to open in a new tab; Shift+click to open in a new window.
 - **Subfolders** open to the right and can be laid out the same way.
 
 ### Editing the layout (right-click and drag)
@@ -39,13 +39,15 @@ Turn off **Show bookmarks bar** in Chrome's menu → Bookmarks and lists (`Ctrl+
 | Click a heading | Collapse or expand the block |
 | Hold the right mouse button and drag inside a menu | Select a range. When you release, a menu for the selection appears (change the view of just the range, color it, make it a block, or delete it). The Delete key also deletes the selection. The selection stays after the menu closes, and dragging it moves the whole range. Press Esc or click elsewhere to clear it |
 | Drag an item | Reorder bookmarks. Drop onto a folder to move into it; hover to open it. Bar items can be dragged too. Esc cancels |
+| Drag an item out of the page | It drags as a real link: drop it on the tab strip to open it, or on the address bar, another window or another app to pass its URL |
+| Drop a link from outside onto the bar or a menu | Drop the address bar's site icon or a link from another page to add a bookmark there (undo with `Ctrl+Z`). You can also drop links onto your own shortcuts |
 | Drag the right edge of a menu | Resize the menu (double-click to reset) |
 | `Ctrl+Z` / `Ctrl+Shift+Z`, `Ctrl+Y` | Undo / redo (for changes made while this tab is open; nothing is undone if the bookmarks were changed elsewhere) |
 
 ### Today's logo, search box and shortcuts
 
 - **Today's logo**: shows the Google Doodle, like Chrome's New Tab page (click to see the search results). On days without a Doodle, choose the Google logo or nothing.
-- **Search box**: searches with the search engine set in Chrome. `Enter` opens results in this tab, `Alt+Enter` / `Ctrl+Enter` in a new tab. Position: center or top.
+- **Search box**: searches with the search engine set in Chrome. `Enter` opens results in this tab, `Alt+Enter` / `Ctrl+Enter` in a new tab, `Shift+Enter` in a new window. Position: center or top.
 - **Shortcuts**: choose **Most visited sites** or **My shortcuts**.
   - Most visited sites: right-click for **Don't show** and **Add to my shortcuts**. Hidden sites can be restored in Settings.
   - My shortcuts: add with **+**, edit or remove with right-click, reorder by dragging. They are synced to your other computers with Chrome sync.
@@ -58,7 +60,8 @@ Turn off **Show bookmarks bar** in Chrome's menu → Bookmarks and lists (`Ctrl+
 
 - **Appearance**: language; theme (pick a Chrome theme's folder to import its background image and colors); background image (file, `Ctrl+V` or URL); text (font and size)
 - **Page**: today's logo, top-right links, search box, shortcuts
-- **Data**: export / import all data
+- **Data**: export / import all data (you can also drop an exported file to import it)
+- **Tips**: a list of easy-to-miss controls such as undo / redo and right-drag selection
 
 ## Backup and moving to another computer
 
