@@ -138,12 +138,12 @@ export function commitBreaks(folderId: string, breaks: readonly Break[], childre
 }
 
 /** 右クリック「リストにする / アイコンにする / グリッドにする」 */
-/** 右クリック 1 回の「表示」：項目が属するまとまり全体の mode を変える */
+/** 右クリック 1 回の「表示」：項目が属するブロック全体の mode を変える */
 export function setBlockModeIn(folderId: string, children: readonly string[], x: string, mode: BlockMode) {
   record(MODE_LABEL_KEYS[mode], () => commitBreaks(folderId, setBlockMode(children, breaksOf(folderId), x, mode), children));
 }
 
-/** 範囲メニューの「表示」（normalize = false は「範囲をまとまりにする」） */
+/** 範囲メニューの「表示」（normalize = false は「範囲をブロックにする」） */
 export function setRangeModeIn(
   folderId: string,
   children: readonly string[],
@@ -272,7 +272,7 @@ export async function moveBookmark(args: {
   locked.add(args.srcFolder);
   locked.add(args.dstFolder);
   // 並びと区切りを先に（同じ batch で）画面へ反映する。move の完了イベントを待つと、
-  // 「並びは新しいが区切りは古い」状態が一瞬描画され、項目が隣のまとまりに入って見える
+  // 「並びは新しいが区切りは古い」状態が一瞬描画され、項目が隣のブロックに入って見える
   if (plan.reorder) {
     batch(() => {
       applyLocalOrder(args.srcFolder, plan.srcChildren);
@@ -362,7 +362,7 @@ export function updateBreak(folderId: string, anchor: string, patch: Partial<Omi
   scheduleSave('layout');
 }
 
-/** まとまりの結合（上 / 下のまとまりに入れる。入れた先の設定が残る） */
+/** ブロックの結合（上 / 下のブロックに入れる。入れた先の設定が残る） */
 export function mergeBlockIn(folderId: string, children: readonly string[], first: string, dir: 'up' | 'down') {
   record('label.merge', () => commitBreaks(folderId, mergeBlock(children, breaksOf(folderId), first, dir), children));
 }

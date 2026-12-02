@@ -1,4 +1,4 @@
-// 範囲の表示切り替え・まとまり全体の表示切り替えのテスト（`bun run test`）
+// 範囲の表示切り替え・ブロック全体の表示切り替えのテスト（`bun run test`）
 import assert from 'node:assert/strict';
 import { computeBlocks, type Break } from '../src/lib/repair.ts';
 import { mergeBlock, mergeTargets, rangeBlockMode, setBlockMode, setRangeMode } from '../src/lib/ops.ts';
@@ -71,51 +71,51 @@ test('正規化：下に見出しがあれば合流しない', () => {
   assert.deepEqual(show(setRangeMode(C, br, 1, 2, 'grid', true)), ['default:a', 'grid:bc', 'grid(G):def']);
 });
 
-test('同じ mode の範囲：正規化ありなら変化なし、既定（なし）なら独立したまとまりになる', () => {
+test('同じ mode の範囲：正規化ありなら変化なし、既定（なし）なら独立したブロックになる', () => {
   assert.deepEqual(show(setRangeMode(C, [], 1, 2, 'list', true)), ['default:abcdef']);
   assert.deepEqual(show(setRangeMode(C, [], 1, 2, 'list')), ['default:a', 'list:bc', 'list:def']);
 });
 
 // ---- setBlockMode ----
 
-test('まとまり全体：デフォルトブロックは先頭項目に区切りを作る', () => {
+test('ブロック全体：デフォルトブロックは先頭項目に区切りを作る', () => {
   assert.deepEqual(show(setBlockMode(C, [], 'c', 'grid')), ['grid:abcdef']);
   const br: Break[] = [{ anchor: 'd', mode: 'iconRow' }];
   assert.deepEqual(show(setBlockMode(C, br, 'b', 'grid')), ['grid:abc', 'iconRow:def']);
 });
 
-test('まとまり全体：見出しは残り、列数は既定に戻る', () => {
+test('ブロック全体：見出しは残り、列数は既定に戻る', () => {
   const br: Break[] = [{ anchor: 'c', mode: 'list', columns: 3, title: 'T' }];
   assert.deepEqual(show(setBlockMode(C, br, 'e', 'grid')), ['default:ab', 'grid(T):cdef']);
 });
 
-test('まとまり全体：上下と同じ表示になっても合流しない（区切りを残す）', () => {
+test('ブロック全体：上下と同じ表示になっても合流しない（区切りを残す）', () => {
   const br: Break[] = [{ anchor: 'c', mode: 'grid' }, { anchor: 'e', mode: 'list' }];
   assert.deepEqual(show(setBlockMode(C, br, 'f', 'grid')), ['default:ab', 'grid:cd', 'grid:ef']);
 });
 
-test('まとまり全体：同じ mode なら変化なし', () => {
+test('ブロック全体：同じ mode なら変化なし', () => {
   const br: Break[] = [{ anchor: 'c', mode: 'grid' }];
   assert.deepEqual(setBlockMode(C, br, 'd', 'grid'), br);
 });
 
 // ---- rangeBlockMode ----
 
-test('rangeBlockMode：同じまとまりならその mode、またがれば null', () => {
+test('rangeBlockMode：同じブロックならその mode、またがれば null', () => {
   const br: Break[] = [{ anchor: 'c', mode: 'grid' }];
   assert.equal(rangeBlockMode(C, br, 2, 4), 'grid');
   assert.equal(rangeBlockMode(C, br, 0, 1), 'list');
   assert.equal(rangeBlockMode(C, br, 1, 2), null);
 });
 
-// ---- mergeBlock（まとまりの結合） ----
+// ---- mergeBlock（ブロックの結合） ----
 
-test('結合 ↑：中身が上のまとまりに入り、上の設定が残る', () => {
+test('結合 ↑：中身が上のブロックに入り、上の設定が残る', () => {
   const br: Break[] = [{ anchor: 'c', mode: 'grid', title: 'G' }, { anchor: 'e', mode: 'iconRow' }];
   assert.deepEqual(show(mergeBlock(C, br, 'e', 'up')), ['default:ab', 'grid(G):cdef']);
 });
 
-test('結合 ↓：中身が下のまとまりの先頭に入り、下の設定が残る', () => {
+test('結合 ↓：中身が下のブロックの先頭に入り、下の設定が残る', () => {
   const br: Break[] = [{ anchor: 'c', mode: 'grid', title: 'G' }, { anchor: 'e', mode: 'iconRow' }];
   assert.deepEqual(show(mergeBlock(C, br, 'c', 'down')), ['default:ab', 'iconRow:cdef']);
 });
@@ -125,13 +125,13 @@ test('結合 ↓：先頭のデフォルトブロックを下に入れる', () =
   assert.deepEqual(show(mergeBlock(C, br, 'a', 'down')), ['grid(G):abcdef']);
 });
 
-test('結合：上下にまとまりが無ければ変化なし', () => {
+test('結合：上下にブロックが無ければ変化なし', () => {
   const br: Break[] = [{ anchor: 'c', mode: 'grid' }];
   assert.deepEqual(mergeBlock(C, br, 'a', 'up'), br);
   assert.deepEqual(mergeBlock(C, br, 'c', 'down'), br);
 });
 
-test('mergeTargets：上下のまとまりの表示', () => {
+test('mergeTargets：上下のブロックの表示', () => {
   const br: Break[] = [{ anchor: 'c', mode: 'grid' }, { anchor: 'e', mode: 'iconRow' }];
   assert.deepEqual(mergeTargets(C, br, 'a'), { up: null, down: 'grid' });
   assert.deepEqual(mergeTargets(C, br, 'c'), { up: 'list', down: 'iconRow' });

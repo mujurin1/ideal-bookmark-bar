@@ -4,7 +4,7 @@
     "description": "Extension name"
   },
   "appDesc": {
-    "message": "ブックマークバーのフォルダの中を、グリッドやアイコンの並び、見出し付きのまとまりで自由にレイアウトできる新しいタブです。",
+    "message": "ブックマークバーのフォルダの中を、グリッドやアイコンの並び、見出し付きのブロックで自由にレイアウトできる新しいタブです。",
     "description": "Extension description (max 132 characters)"
   }
 }

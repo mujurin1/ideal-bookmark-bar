@@ -12,7 +12,7 @@
 
 **短い説明**（132 文字以内）
 
-> ブックマークバーのフォルダの中を、グリッドやアイコンの並び、見出し付きのまとまりで自由にレイアウトできる新しいタブです。
+> ブックマークバーのフォルダの中を、グリッドやアイコンの並び、見出し付きのブロックで自由にレイアウトできる新しいタブです。
 
 **詳しい説明**
 
@@ -21,8 +21,8 @@
 ブックマーク自体は Chrome のものをそのまま使うので、ほかの端末との同期もいつもどおりです。
 
 ■ フォルダの中を、見やすく並べられます
-・リスト / グリッド / アイコンの並びを、まとまりごとに切り替えられます。
-・見出しを付けて、まとまりで整理できます。
+・リスト / グリッド / アイコンの並びを、ブロックごとに切り替えられます。
+・見出しを付けて、ブロックで整理できます。
 ・よく使うものに背景色を付けて、目立たせられます。
 
 ■ 右クリックとドラッグで直感的に操作できます
@@ -51,7 +51,7 @@
 
 **Short description** (132 characters max)
 
-> A new tab page that lets you freely lay out what's inside your bookmarks bar folders — grids, icon rows, and titled groups.
+> A new tab page that lets you freely lay out what's inside your bookmarks bar folders — grids, icon rows, and titled blocks.
 
 **Detailed description**
 
@@ -60,8 +60,8 @@ Keep your familiar bookmarks bar, and freely lay out what you see when you open 
 It uses Chrome's own bookmarks as they are, so syncing across your devices works just as before.
 
 ■ Arrange folder contents the way you like
-・Switch each group between list, grid, and icon layouts.
-・Add titles to organize bookmarks into groups.
+・Switch each block between list, grid, and icon layouts.
+・Add titles to organize bookmarks into blocks.
 ・Give frequently used bookmarks a background color to make them stand out.
 
 ■ Intuitive right-click and drag

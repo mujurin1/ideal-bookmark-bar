@@ -775,7 +775,7 @@ a {
   justify-content: flex-end;
 }
 
-/* まとまりの結合：「閉じる」の左に小さく [↑ 上と結合] [↓ 下と結合] */
+/* ブロックの結合：「閉じる」の左に小さく [↑ 上と結合] [↓ 下と結合] */
 .merge-btns {
   display: flex;
   gap: 4px;

@@ -5,7 +5,7 @@ English | [日本語](README.ja.md)
 A Chrome extension that recreates the bookmarks bar on the New Tab page and lets you lay out folder menus
 as lists, grids and icon rows. Like Chrome's own New Tab page, it can also show today's Google logo, a search box and shortcuts.
 
-- Your bookmarks stay in Chrome. The extension only stores how they are displayed (groups, headings, widths, highlight colors and so on).
+- Your bookmarks stay in Chrome. The extension only stores how they are displayed (blocks, headings, widths, highlight colors and so on).
 - Languages: English / 日本語 / 简体中文 / 繁體中文 / 한국어 (Settings → Appearance → Language; follows Chrome's language by default)
 
 ## Getting started
@@ -28,13 +28,13 @@ Turn off **Show bookmarks bar** in Chrome's menu → Bookmarks and lists (`Ctrl+
 
 | Action | What it does |
 | --- | --- |
-| Right-click an item → List / Grid / Icons | Change how the whole group containing the item is shown |
-| Right-click an item → Split here | Start a new group from that item |
-| Right-click an item → Edit group… | Change the heading, view and columns; merge with the group above or below |
+| Right-click an item → List / Grid / Icons | Change how the whole block containing the item is shown |
+| Right-click an item → Split here | Start a new block from that item |
+| Right-click an item → Edit block… | Change the heading, view and columns; merge with the block above or below |
 | Right-click an item → a color dot | Background color (7 colors; the crossed dot removes it) |
 | Right-click an item → Rename… | Rename in place (Enter to confirm, Esc to cancel) |
-| Click a heading | Collapse or expand the group |
-| Hold the right mouse button and drag inside a menu | Select a range. When you release, a menu for the selection appears (change the view of just the range, color it, or make it a group). The selection stays after the menu closes, and dragging it moves the whole range. Press Esc or click elsewhere to clear it |
+| Click a heading | Collapse or expand the block |
+| Hold the right mouse button and drag inside a menu | Select a range. When you release, a menu for the selection appears (change the view of just the range, color it, or make it a block). The selection stays after the menu closes, and dragging it moves the whole range. Press Esc or click elsewhere to clear it |
 | Drag an item | Reorder bookmarks. Drop onto a folder to move into it; hover to open it. Bar items can be dragged too. Esc cancels |
 | Drag the right edge of a menu | Resize the menu (double-click to reset) |
 | `Ctrl+Z` / `Ctrl+Shift+Z`, `Ctrl+Y` | Undo / redo (for changes made while this tab is open; nothing is undone if the bookmarks were changed elsewhere) |

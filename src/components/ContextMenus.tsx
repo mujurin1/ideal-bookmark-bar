@@ -1,4 +1,4 @@
-// 右クリックメニュー（表示の切り替え・背景色・区切り・名前の変更など）と、まとまりの設定ポップオーバー
+// 右クリックメニュー（表示の切り替え・背景色・区切り・名前の変更など）と、ブロックの設定ポップオーバー
 import { For, Show } from 'solid-js';
 import { t, type MessageKey } from '../i18n';
 import { bm, isFolder } from '../lib/bookmarks';
@@ -65,7 +65,7 @@ function ItemMenu(props: { menu: CtxMenu }) {
   /** 対象の項目（範囲なら範囲内の全項目） */
   const targets = () => (range ? children().slice(range.from, range.to + 1) : [m.id]);
   const info = () => (m.kind === 'item' ? blockOf(children(), breaks(), m.id) : null);
-  /** 選択表示する mode：単体はそのまとまりの mode、範囲は全項目が同じまとまりのときだけ */
+  /** 選択表示する mode：単体はそのブロックの mode、範囲は全項目が同じブロックのときだけ */
   const currentMode = () => (range ? rangeBlockMode(children(), breaks(), range.from, range.to) : info()?.mode ?? null);
   /** 選択表示する背景色：全項目が同じ色のときだけ（undefined = なし で揃っている） */
   const currentBg = (): DecorColor | undefined | false => {
@@ -90,7 +90,7 @@ function ItemMenu(props: { menu: CtxMenu }) {
       <Show when={info()}>
         {(b) => (
           <>
-            {/* 表示の切り替えは 1 行に横並び。単体はまとまり全体、範囲は範囲だけを切り替える */}
+            {/* 表示の切り替えは 1 行に横並び。単体はブロック全体、範囲は範囲だけを切り替える */}
             <div class="ctx-modes" role="group" aria-label={t('ctx.view')}>
               <For each={MENU_MODES}>
                 {(mode) => (
@@ -200,7 +200,7 @@ function BlockEditor(props: { x: number; y: number; folderId: string; first: str
   const targets = () => mergeTargets(children(), layoutState.layout[props.folderId]?.breaks ?? [], props.first);
   const merge = (dir: 'up' | 'down') => {
     mergeBlockIn(props.folderId, children(), props.first, dir);
-    closePopovers(); // 結合するとこのまとまりは無くなる
+    closePopovers(); // 結合するとこのブロックは無くなる
   };
   return (
     <Floating x={props.x + 8} y={props.y + 8} class="popover">

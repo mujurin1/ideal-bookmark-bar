@@ -131,7 +131,7 @@ function withMode(brk: Break | null, anchor: string, mode: BlockMode): Break {
 }
 
 /**
- * 右クリック 1 回の「表示」：x が属するまとまり全体の mode を変える。
+ * 右クリック 1 回の「表示」：x が属するブロック全体の mode を変える。
  * デフォルトブロック（区切りなし）なら先頭項目に区切りを作る。上下と同じ表示になっても合流しない。
  */
 export function setBlockMode(children: readonly string[], breaks: readonly Break[], x: string, mode: BlockMode): Break[] {
@@ -139,12 +139,12 @@ export function setBlockMode(children: readonly string[], breaks: readonly Break
   const S = segs.find((s) => s.items.includes(x));
   if (!S || modeOf(S.brk) === mode) return [...breaks];
   S.brk = withMode(S.brk, S.items[0], mode);
-  // 上下と同じ表示になっても合流しない（区切りはユーザーが「まとまりを解除」するまで残す）
+  // 上下と同じ表示になっても合流しない（区切りはユーザーが「ブロックを解除」するまで残す）
   return toBreaks(segs);
 }
 
 /**
- * 範囲 children[from..to] だけを 1 つのまとまりにして mode にする。
+ * 範囲 children[from..to] だけを 1 つのブロックにして mode にする。
  * - 範囲の先頭に区切り（mode、列数は既定、見出しなし）。ただし範囲の先頭が既存ブロックの先頭で
  *   見出しがあれば、その見出しを残す。
  * - 範囲の直後の項目には、その項目が元々属していたブロックの mode / columns の区切り（見出しなし）。
@@ -192,7 +192,7 @@ export function setRangeMode(
   return toBreaks(segs);
 }
 
-/** 範囲がすべて同じまとまりに入っていれば、その mode（違えば null）。メニューの選択表示用 */
+/** 範囲がすべて同じブロックに入っていれば、その mode（違えば null）。メニューの選択表示用 */
 export function rangeBlockMode(children: readonly string[], breaks: readonly Break[], fromIndex: number, toIndex: number): BlockMode | null {
   const from = Math.min(fromIndex, toIndex);
   const to = Math.max(fromIndex, toIndex);
@@ -489,11 +489,11 @@ export function rangeMoveCalls(ids: readonly string[], srcFrom: number | undefin
 
 
 /**
- * まとまりの「結合」。first を先頭とするまとまりを、上（dir = 'up'）または下（'down'）のまとまりに入れる。
- * 入れた先のまとまりの設定（表示・列数・見出し）が残る。
- * - up：このまとまりの区切りを消す（中身は上のまとまりの続きになる）
- * - down：このまとまりの区切りを消し、下のまとまりの区切りをこのまとまりの先頭に付け替える
- * 該当するまとまりが無ければ変更しない。
+ * ブロックの「結合」。first を先頭とするブロックを、上（dir = 'up'）または下（'down'）のブロックに入れる。
+ * 入れた先のブロックの設定（表示・列数・見出し）が残る。
+ * - up：このブロックの区切りを消す（中身は上のブロックの続きになる）
+ * - down：このブロックの区切りを消し、下のブロックの区切りをこのブロックの先頭に付け替える
+ * 該当するブロックが無ければ変更しない。
  */
 export function mergeBlock(children: readonly string[], breaks: readonly Break[], first: string, dir: 'up' | 'down'): Break[] {
   const segs = toSegments(children, breaks);
@@ -510,7 +510,7 @@ export function mergeBlock(children: readonly string[], breaks: readonly Break[]
   return toBreaks(segs);
 }
 
-/** first を先頭とするまとまりの上下に、まとまりがあるか（結合ボタンの有効 / 無効） */
+/** first を先頭とするブロックの上下に、ブロックがあるか（結合ボタンの有効 / 無効） */
 export function mergeTargets(children: readonly string[], breaks: readonly Break[], first: string): { up: BlockMode | null; down: BlockMode | null } {
   const segs = toSegments(children, breaks);
   const i = segs.findIndex((s) => s.items[0] === first);
