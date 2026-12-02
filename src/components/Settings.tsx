@@ -43,7 +43,7 @@ const REPEAT_KEYS: Record<BgRepeat, MessageKey> = {
   'repeat-x': 'repeat.x',
   'repeat-y': 'repeat.y',
 };
-const TAB_KEYS: Record<SettingsTab, MessageKey> = { look: 'settings.tab.look', view: 'settings.tab.view', data: 'settings.tab.data' };
+const TAB_KEYS: Record<SettingsTab, MessageKey> = { look: 'settings.tab.look', view: 'settings.tab.view', data: 'settings.tab.data', help: 'settings.tab.help' };
 
 function errMsg(e: unknown): string {
   if (e instanceof DOMException && e.name === 'AbortError') return '';
@@ -88,6 +88,9 @@ export function Settings() {
       </Show>
       <Show when={tab() === 'data'}>
         <DataSettings />
+      </Show>
+      <Show when={tab() === 'help'}>
+        <HelpSettings />
       </Show>
     </aside>
   );
@@ -490,6 +493,27 @@ function DataSettings() {
           if (f) void run(() => importBackupFile(f), undefined, (m) => toast(t('import.failed', { msg: m })));
         }}
       />
+    </section>
+  );
+}
+
+/** 操作タブ：気づきにくい操作の一覧 */
+const HELP_ITEMS = ['undo', 'rangeSel', 'group', 'dwell', 'esc', 'resize', 'search', 'newTab'] as const;
+const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+
+function HelpSettings() {
+  return (
+    <section>
+      <dl class="help-list">
+        <For each={HELP_ITEMS}>
+          {(k) => (
+            <>
+              <dt>{t(`help.${k}.key`, { mod: MOD })}</dt>
+              <dd>{t(`help.${k}`, { mod: MOD })}</dd>
+            </>
+          )}
+        </For>
+      </dl>
     </section>
   );
 }

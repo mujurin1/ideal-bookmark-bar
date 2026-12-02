@@ -992,6 +992,26 @@ button.danger {
   line-height: 1.5;
 }
 
+/* 操作タブ */
+.settings .help-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 14px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.settings .help-list dt {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.settings .help-list dd {
+  margin: 0;
+  color: #5f6368;
+}
+
 /* 長い説明は折りたたむ */
 .settings details.help {
   margin: 4px 0 0 92px;

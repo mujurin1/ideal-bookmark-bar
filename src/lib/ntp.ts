@@ -1,7 +1,7 @@
 // 新しいタブの表示設定（検索バー・お気に入り・設定パネルのタブ）。storage.local の "ntp"
 import { createStore } from 'solid-js/store';
 
-export const SETTINGS_TABS = ['look', 'view', 'data'] as const;
+export const SETTINGS_TABS = ['look', 'view', 'data', 'help'] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export interface NtpSettings {
