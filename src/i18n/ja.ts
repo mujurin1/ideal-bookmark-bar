@@ -14,8 +14,6 @@ export const ja: Messages = {
   'common.newTab': '新しいタブ',
 
   'app.bgSet': '背景画像を設定しました',
-  'app.notImage': '画像ファイルではありません',
-  'app.dropOverlay': 'ドロップして背景画像に設定',
 
   'mode.list': 'リスト',
   'mode.grid': 'グリッド',
@@ -146,7 +144,7 @@ export const ja: Messages = {
   'settings.bgPosition': '位置',
   'settings.bgSize': 'サイズ',
   'settings.bgRepeat': '繰り返し',
-  'settings.bgHint': '画像をページにドラッグ＆ドロップ、または Ctrl+V で貼り付けても設定できます。',
+  'settings.bgHint': 'Ctrl+V で画像を貼り付けても設定できます。',
   'pos.center': '中央',
   'pos.top': '上',
   'pos.bottom': '下',

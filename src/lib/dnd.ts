@@ -131,8 +131,8 @@ export function droppedLink(dt: DataTransfer): Link | null {
   return { url, title };
 }
 
-/** 外部からのリンクのドラッグか（ファイルを含むものは背景画像の扱い） */
+/** 外部からのリンクのドラッグか（Windows の Chrome はリンクのドラッグに .url のファイルも付けるので、Files があっても URL を優先する） */
 export function hasLink(e: DragEvent): boolean {
   const types = Array.from(e.dataTransfer?.types ?? []);
-  return !types.includes('Files') && (types.includes('text/uri-list') || types.includes('text/plain'));
+  return types.includes('text/uri-list') || types.includes('text/plain');
 }

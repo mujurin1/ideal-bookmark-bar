@@ -53,7 +53,7 @@ Turn off **Show bookmarks bar** in Chrome's menu → Bookmarks and lists (`Ctrl+
 
 ### Settings (⚙ at the bottom right)
 
-- **Appearance**: language; theme (pick a Chrome theme's folder to import its background image and colors); background image (file, drag and drop, `Ctrl+V` or URL); text (font and size)
+- **Appearance**: language; theme (pick a Chrome theme's folder to import its background image and colors); background image (file, `Ctrl+V` or URL); text (font and size)
 - **Page**: today's logo, top-right links, search box, shortcuts
 - **Data**: export / import all data
 

@@ -118,7 +118,6 @@ interface UiState {
   selection: Selection | null;
   settingsOpen: boolean;
   toast: string;
-  dragOver: boolean;
 }
 
 export const [ui, setUi] = createStore<UiState>({
@@ -136,7 +135,6 @@ export const [ui, setUi] = createStore<UiState>({
   renaming: null,
   settingsOpen: false,
   toast: '',
-  dragOver: false,
 });
 
 export function rectOf(el: Element): Rect {

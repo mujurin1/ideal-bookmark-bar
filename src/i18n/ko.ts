@@ -14,8 +14,6 @@ export const ko: Messages = {
   'common.newTab': '새 탭',
 
   'app.bgSet': '배경 이미지를 설정했습니다',
-  'app.notImage': '이미지 파일이 아닙니다',
-  'app.dropOverlay': '여기에 놓아 배경 이미지로 설정',
 
   'mode.list': '목록',
   'mode.grid': '그리드',
@@ -146,7 +144,7 @@ export const ko: Messages = {
   'settings.bgPosition': '위치',
   'settings.bgSize': '크기',
   'settings.bgRepeat': '반복',
-  'settings.bgHint': '이미지를 페이지로 드래그하거나 Ctrl+V로 붙여넣어도 설정할 수 있습니다.',
+  'settings.bgHint': 'Ctrl+V로 이미지를 붙여넣어도 설정할 수 있습니다.',
   'pos.center': '가운데',
   'pos.top': '위',
   'pos.bottom': '아래',

@@ -14,8 +14,6 @@ export const zh_CN: Messages = {
   'common.newTab': '新标签页',
 
   'app.bgSet': '已设置背景图片',
-  'app.notImage': '不是图片文件',
-  'app.dropOverlay': '拖放到此处设为背景图片',
 
   'mode.list': '列表',
   'mode.grid': '网格',
@@ -146,7 +144,7 @@ export const zh_CN: Messages = {
   'settings.bgPosition': '位置',
   'settings.bgSize': '大小',
   'settings.bgRepeat': '重复',
-  'settings.bgHint': '也可以将图片拖到页面上，或按 Ctrl+V 粘贴。',
+  'settings.bgHint': '也可以按 Ctrl+V 粘贴图片。',
   'pos.center': '居中',
   'pos.top': '上',
   'pos.bottom': '下',

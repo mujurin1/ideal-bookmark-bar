@@ -1055,21 +1055,6 @@ button.danger {
 }
 
 /* ===== その他 ===== */
-.drop-overlay {
-  position: fixed;
-  inset: 12px;
-  z-index: 2000;
-  display: grid;
-  place-items: center;
-  border: 3px dashed var(--edit);
-  border-radius: 16px;
-  background: rgba(26, 115, 232, 0.08);
-  color: var(--edit);
-  font-size: 20px;
-  font-weight: 600;
-  pointer-events: none;
-}
-
 .toast {
   position: fixed;
   left: 0;

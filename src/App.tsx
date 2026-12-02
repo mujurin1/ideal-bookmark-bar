@@ -12,16 +12,13 @@ import { favDrag } from './lib/favDrop';
 import { NtpMain } from './components/NtpMain';
 import { GearIcon } from './components/Icons';
 import { Settings } from './components/Settings';
-import { applyThemeVars, bgState, setBgImageBlob, setBgImageUrl } from './lib/background';
+import { applyThemeVars, bgState, setBgImageBlob } from './lib/background';
 import { bm } from './lib/bookmarks';
 import { redo, undo } from './lib/history';
 import { clearSelection, closeAllMenus, closeMenusFrom, closePopovers, hasPopover, setUi, toast, ui } from './lib/ui';
 
 const isEditable = (t: EventTarget | null) =>
   t instanceof Element && !!t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
-
-/** 画像らしい URL か（拡張子で判定） */
-const looksLikeImageUrl = (u: string) => /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(new URL(u).pathname);
 
 async function setBgFrom(fn: () => Promise<void>) {
   try {
@@ -114,64 +111,34 @@ export function App() {
       }
     };
 
-    // ドラッグ＆ドロップ。ページ内の項目のドラッグ（dnd.ts）→ 外からのリンクの追加（右上・バー・パネル・お気に入り）→ 背景画像の順
-    const acceptsDrop = (e: DragEvent) => {
-      const types = Array.from(e.dataTransfer?.types ?? []);
-      return types.includes('Files') || types.includes('text/uri-list');
-    };
+    // ドラッグ＆ドロップ。ページ内の項目のドラッグ（dnd.ts）→ 外からのリンクの追加（右上・バー・パネル・お気に入り）
     const onDragOver = (e: DragEvent) => {
       if (internalDragOver(e)) return;
-      // リンクを追加できる場所の上では、背景の設定よりリンクの追加を優先する
       const eff = hasLink(e) ? linkOver(e.clientX, e.clientY, { corner: true, fav: true }) : undefined;
-      if (eff !== undefined) {
-        e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = eff ?? 'none';
-        if (ui.dragOver) setUi('dragOver', false);
-        return;
-      }
-      if (!acceptsDrop(e)) return;
+      if (eff === undefined) return; // 追加できる場所の外（ドロップさせない）
       e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-      if (!ui.dragOver) setUi('dragOver', true);
+      if (e.dataTransfer) e.dataTransfer.dropEffect = eff ?? 'none';
     };
     const onDragLeave = (e: DragEvent) => {
-      if (!e.relatedTarget) {
-        setUi('dragOver', false);
-        if (!internalDragLeave()) linkLeave();
-      }
+      if (!e.relatedTarget && !internalDragLeave()) linkLeave();
     };
     // 外からのドラッグを Esc で取り消したときなど、dragleave が来なかった場合の後片付け
     const onPointerMove = (e: PointerEvent) => {
-      if (e.buttons !== 0 || !(ui.dragOver || ui.drag || ui.cornerLine || favDrag())) return;
-      setUi('dragOver', false);
+      if (e.buttons !== 0 || !(ui.drag || ui.cornerLine || favDrag())) return;
       linkLeave();
     };
     const onDrop = (e: DragEvent) => {
       if (internalDrop(e)) return;
-      setUi('dragOver', false);
-      const eff = hasLink(e) ? linkOver(e.clientX, e.clientY, { corner: true, fav: true }) : undefined;
-      if (eff !== undefined) {
-        e.preventDefault();
-        const link = droppedLink(e.dataTransfer!);
-        if (eff && link) linkDrop(link);
-        else {
-          linkLeave();
-          if (eff) toast(t('drop.notLink'));
-        }
-        return;
-      }
-      if (!acceptsDrop(e)) return;
+      // ページ上のどこに落としても、ブラウザがファイルやリンクを開いてページを離れないようにする
       e.preventDefault();
-      const dt = e.dataTransfer!;
-      const file = Array.from(dt.files).find((f) => f.type.startsWith('image/'));
-      if (file) return void setBgFrom(() => setBgImageBlob(file));
-      const uri = dt
-        .getData('text/uri-list')
-        .split(/\r?\n/)
-        .find((l) => l && !l.startsWith('#'));
-      // 画像の URL のときだけ背景にする（普通のリンクを落としても背景にしない）
-      if (uri && /^https?:/i.test(uri) && looksLikeImageUrl(uri)) return void setBgFrom(() => setBgImageUrl(uri));
-      toast(t('app.notImage'));
+      const eff = hasLink(e) ? linkOver(e.clientX, e.clientY, { corner: true, fav: true }) : undefined;
+      if (eff === undefined) return;
+      const link = droppedLink(e.dataTransfer!);
+      if (eff && link) linkDrop(link);
+      else {
+        linkLeave();
+        if (eff) toast(t('drop.notLink'));
+      }
     };
 
     const onResize = () => closeAllMenus();
@@ -218,9 +185,6 @@ export function App() {
           <GearIcon size={20} />
         </button>
       </div>
-      <Show when={ui.dragOver}>
-        <div class="drop-overlay">{t('app.dropOverlay')}</div>
-      </Show>
       <Show when={ui.toast}>
         <div class="toast">{ui.toast}</div>
       </Show>

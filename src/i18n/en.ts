@@ -16,8 +16,6 @@ export const en = {
 
   // ---- page ----
   'app.bgSet': 'Background image set',
-  'app.notImage': 'Not an image file',
-  'app.dropOverlay': 'Drop to set as background image',
 
   // ---- view modes ----
   'mode.list': 'List',
@@ -160,7 +158,7 @@ export const en = {
   'settings.bgPosition': 'Position',
   'settings.bgSize': 'Size',
   'settings.bgRepeat': 'Repeat',
-  'settings.bgHint': 'You can also drag an image onto the page or paste it with Ctrl+V.',
+  'settings.bgHint': 'You can also paste an image with Ctrl+V.',
   'pos.center': 'Center',
   'pos.top': 'Top',
   'pos.bottom': 'Bottom',
