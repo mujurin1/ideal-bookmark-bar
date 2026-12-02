@@ -337,9 +337,7 @@ export interface RangeDropPlan {
  *   範囲の先頭にその区切り、範囲の直後の項目には落とした位置のブロックの mode/columns の区切り（見出しなし）。
  * - それ以外は項目だけが移動し、落とした位置のブロックに入る。blockAnchor（下のブロックの先頭へ）なら
  *   そのブロックの目印を範囲の先頭に付け替える。
- * - 同じフォルダで並びが変わらない（範囲の内側や両端に落とした）場合は何もしない。ただし単体の移動（planDrop）と同じく、
- *   範囲の直前の線（上のブロックの末尾）なら上のブロックへ、範囲の直後の下のブロックの先頭の線なら下のブロックへ入る
- *   （範囲がブロック全体でも設定は持っていかず、合流する）。
+ * - 同じフォルダで範囲の内側・両端に落とした場合は planRangeEdge（並びは変えず、区切りだけ）。
  */
 export function planRangeDrop(args: {
   ids: readonly string[];
@@ -357,37 +355,29 @@ export function planRangeDrop(args: {
   const from = src.children.indexOf(R[0]);
   const to = src.children.indexOf(R[R.length - 1]);
 
-  // 同じフォルダで範囲の両端に落とした場合、並びは変わらないが、線の位置によってはブロックが変わる
-  // - edgeUp：範囲の直前（上のブロックの末尾の線）→ 上のブロックへ入る
-  // - edgeDown：範囲の直後の、下のブロックの先頭の線 → 下のブロックへ入る
-  const dropIndex = args.index ?? src.children.length;
-  const edgeUp = !dst && dropIndex === from && !args.blockAnchor;
-  const edgeDown = !dst && dropIndex === to + 1 && !!args.blockAnchor && !inR.has(args.blockAnchor);
+  // 同じフォルダで範囲の内側・両端：並びは変わらないが、線の位置によってはブロックが変わる
+  if (!dst) {
+    const index = args.index ?? src.children.length;
+    if (index >= from && index <= to + 1) return planRangeEdge(R, src, index === from ? 'before' : index === to + 1 ? 'after' : 'inside', args.blockAnchor ?? null) ?? noop;
+  }
 
-  // 範囲がちょうど 1 つのブロック全体か（両端に落としたときは設定を持っていかず、隣のブロックに合流する）
-  const whole =
-    edgeUp || edgeDown
-      ? undefined
-      : computeBlocks(src.children, src.breaks).find(
-          (b) => b.items.length === R.length && b.items[0] === R[0] && b.items[b.items.length - 1] === R[R.length - 1],
-        );
+  // 範囲がちょうど 1 つのブロック全体か
+  const whole = computeBlocks(src.children, src.breaks).find(
+    (b) => b.items.length === R.length && b.items[0] === R[0] && b.items[b.items.length - 1] === R[R.length - 1],
+  );
   const carried: Break | null = whole ? cleanBreak({ ...(whole.brk ?? { anchor: R[0], mode: 'list' }), anchor: R[0] }) : null;
 
   // 新しい並び
   let srcChildren: string[];
   let dstChildren: string[];
   let pos: number; // 新しい並びでの範囲の先頭位置
-  let sameOrder = false;
   const rest = src.children.filter((id) => !inR.has(id));
   if (!dst) {
-    const index = dropIndex;
-    if (index >= from && index <= to + 1 && !edgeUp && !edgeDown) return noop; // 範囲の内側・両端（ブロックも変わらない）
+    const index = args.index ?? src.children.length;
     pos = index > to ? index - R.length : index;
     srcChildren = [...rest];
     srcChildren.splice(pos, 0, ...R);
     dstChildren = srcChildren;
-    sameOrder = srcChildren.every((id, i) => id === src.children[i]);
-    if (sameOrder && !edgeUp && !edgeDown) return noop;
   } else {
     srcChildren = rest;
     pos = Math.min(args.index ?? dst.children.length, dst.children.length);
@@ -425,16 +415,8 @@ export function planRangeDrop(args: {
     placed = base;
   }
 
-  if (!dst) {
-    const srcBreaks = sortBreaks(srcChildren, placed);
-    if (sameOrder) {
-      // 両端に落として区切りだけが変わる（変わらなければ何もしない。例：上のブロックが無い / もともと同じブロック）
-      if (JSON.stringify(srcBreaks) === JSON.stringify(sortBreaks(src.children, src.breaks))) return noop;
-      return { reorder: true, srcChildren, srcBreaks, moves: [] };
-    }
-    return { reorder: true, srcChildren, srcBreaks, moves: rangeMoveCalls(R, from, args.index) };
-  }
-  const moves = rangeMoveCalls(R, undefined, args.index);
+  const moves = rangeMoveCalls(R, dst ? undefined : from, args.index);
+  if (!dst) return { reorder: true, srcChildren, srcBreaks: sortBreaks(srcChildren, placed), moves };
   return {
     reorder: true,
     srcChildren,
@@ -443,6 +425,52 @@ export function planRangeDrop(args: {
     dstBreaks: sortBreaks(dstChildren, placed),
     moves,
   };
+}
+
+/**
+ * 同じフォルダで範囲の内側・両端に落としたとき（並びは変わらない）。線の位置のブロックに範囲全体を入れる。
+ * ブロック全体でも設定は持っていかない。区切りが変わらなければ null（何もしない）。
+ * - before + blockAnchor なし：上のブロックの末尾の線 → 上のブロックへ
+ * - before + blockAnchor = 範囲の先頭：範囲の先頭のブロックの先頭の線 → そのブロックへ
+ * - after + blockAnchor あり：下のブロックの先頭の線 → 下のブロックへ（その目印を範囲の先頭へ）
+ * - after + blockAnchor なし：範囲の直後の項目の上 → その項目のブロック（＝範囲の末尾のブロック）へ
+ * - inside：範囲の内側は何もしない
+ * 範囲内の他の目印は削除し、入れなかったブロックの残り（範囲の直後の項目から）はそのブロックの設定のまま残す。
+ */
+function planRangeEdge(
+  R: readonly string[],
+  src: { children: readonly string[]; breaks: readonly Break[] },
+  where: 'before' | 'after' | 'inside',
+  blockAnchor: string | null,
+): RangeDropPlan | null {
+  if (where === 'inside') return null;
+  const inR = new Set(R);
+  const idx = (id: string) => src.children.indexOf(id);
+  const to = idx(R[R.length - 1]);
+  const next = src.children[to + 1] as string | undefined;
+  const anchors = new Set(src.breaks.map((b) => b.anchor));
+  const outside = src.breaks.filter((b) => !inR.has(b.anchor));
+  const inRange = src.breaks.filter((b) => inR.has(b.anchor)).sort((a, b) => idx(a.anchor) - idx(b.anchor));
+  const last = inRange[inRange.length - 1] as Break | undefined;
+  // 範囲の末尾のブロックの残り（範囲の直後の項目から）に、そのブロックの設定を引き継ぐ
+  const keepRest = (b: Break | undefined) => (b && next !== undefined && !anchors.has(next) ? [{ ...b, anchor: next }] : []);
+
+  let breaks: Break[];
+  if (where === 'before' && !blockAnchor) {
+    breaks = [...outside, ...keepRest(last)];
+  } else if (where === 'before' && blockAnchor === R[0]) {
+    const head = inRange[0];
+    breaks = [...outside, head, ...(last !== head ? keepRest(last) : [])];
+  } else if (where === 'after' && blockAnchor && !inR.has(blockAnchor)) {
+    breaks = outside.map((b) => (b.anchor === blockAnchor ? { ...b, anchor: R[0] } : b));
+  } else if (where === 'after' && !blockAnchor) {
+    breaks = [...outside, ...(last ? [{ ...last, anchor: R[0] }] : [])];
+  } else {
+    return null;
+  }
+  const srcBreaks = sortBreaks(src.children, breaks);
+  if (JSON.stringify(srcBreaks) === JSON.stringify(sortBreaks(src.children, src.breaks))) return null;
+  return { reorder: true, srcChildren: [...src.children], srcBreaks, moves: [] };
 }
 
 /**

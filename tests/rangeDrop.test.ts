@@ -154,6 +154,24 @@ test('範囲の直後（下のブロックの先頭の線）→ 下のブロッ�
   assert.deepEqual(show(p2.srcChildren, p2.srcBreaks), ['list(L):abcdefgh']);
 });
 
+test('ブロックをまたぐ範囲：直後の項目の上 → 範囲の末尾のブロックへ', () => {
+  // grid:abcd | list:efgh。c, d, e を f の上へ（画像 3 の状況）
+  const br: Break[] = [{ anchor: 'a', mode: 'grid' }, { anchor: 'e', mode: 'list', title: 'L' }];
+  const p = planRangeDrop({ ids: ['c', 'd', 'e'], src: { children: C, breaks: br }, index: 5 });
+  assert.deepEqual(show(p.srcChildren, p.srcBreaks), ['grid:ab', 'list(L):cdefgh']);
+  assert.deepEqual(p.moves, []);
+});
+
+test('ブロックをまたぐ範囲：範囲の先頭のブロックの先頭の線 → そのブロックへ', () => {
+  // default:ab | grid:cd | list:efgh。c, d, e を c の上（grid の先頭）へ
+  const br: Break[] = [{ anchor: 'c', mode: 'grid' }, { anchor: 'e', mode: 'list', title: 'L' }];
+  const p = planRangeDrop({ ids: ['c', 'd', 'e'], src: { children: C, breaks: br }, index: 2, blockAnchor: 'c' });
+  assert.deepEqual(show(p.srcChildren, p.srcBreaks), ['default:ab', 'grid:cde', 'list(L):fgh']);
+  // 上のブロックの末尾の線 → 上のブロックへ
+  const p2 = planRangeDrop({ ids: ['c', 'd', 'e'], src: { children: C, breaks: br }, index: 2 });
+  assert.deepEqual(show(p2.srcChildren, p2.srcBreaks), ['default:abcde', 'list(L):fgh']);
+});
+
 test('範囲の直前でも、もともと同じブロック / 上にブロックが無いなら何もしない', () => {
   const br: Break[] = [{ anchor: 'c', mode: 'grid' }];
   const p1 = planRangeDrop({ ids: ['d', 'e'], src: { children: C, breaks: br }, index: 3 });
