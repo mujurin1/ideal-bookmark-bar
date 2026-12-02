@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsIIEU4qf3WIg/GeXWVXBSs5ShZfDMwR/CuuimAk57h3n/3xPkQGUa3ohX0AW/pp3arwsCZ47vBToTOiFwT0Azy4AOYCcHSeTZyQ6OdMUhhiWXtvAwj7kEyctLbP+jVs7KQGLULQ3PMN1Y8Dhnxh8g1aiD+2FZMKE93R3I6NIubBdn0Mi5Zz95rokMBBrBjHrVeiCNnz48rlrZApjsdTw9mdkWcYU4UuJBHQREbQ5ye92je3Gz9T5dCWZUx4tt6AVaRRdcdn+XCLm1bw0yJUqVwtx9qm9XnP+0PG8vP57Bk8LNoTCkuVLk4uIMsAvwVkB4PmDjORSsPoPX0ggoCOWzwIDAQAB",
   "description": "__MSG_appDesc__",
   "default_locale": "en",
