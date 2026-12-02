@@ -29,6 +29,15 @@ bun run package      # ビルド → ストア提出用の zip（下記）
 - ビルド済みなら `bun run package --skip-build`
 - 審査の入力欄の下書きは [STORE.md](STORE.md)、プライバシーポリシーは [PRIVACY.md](PRIVACY.md) / [PRIVACY.ja.md](PRIVACY.ja.md)
 
+## ストアのダッシュボードの更新（下書きまで）
+
+`bun run store` で、ログイン済みの Chrome（`--remote-debugging-port=9222 --user-data-dir=C:\Users\R\.chrome-store-profile`、閉じていれば起動する）を操作し、
+zip のアップロード → 登録済みの各言語の説明（STORE.md）とスクリーンショット → 全言語向け・プロモ画像 → 「下書きとして保存する」まで行う。
+
+- `--dry-run`（読むだけ）、`--only package|listing`、`--lang ja,en`、`--global-lang en`（全言語向けに使う画像。既定はデフォルト言語）
+- 説明が同じ欄・画素まで同じ画像の欄はスキップするので、何度走らせてもよい。未登録の欄（例: ローカライズ版の無い言語）は触らない
+- 「審査のため送信」は押さない。画面は `tmp/store/run-*.png` に残る
+
 ## 拡張機能として読み込む
 
 1. `bun run build`（または `bun run dev`）
