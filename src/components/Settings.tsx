@@ -499,7 +499,7 @@ function DataSettings() {
 
 /** 操作タブ：気づきにくい操作の一覧（種類ごと） */
 const HELP_SECTIONS = [
-  { title: 'help.cat.general', items: ['undo', 'esc', 'dwell', 'dragOut', 'dropIn'] },
+  { title: 'help.cat.general', items: ['undo', 'esc', 'dwell'] },
   { title: 'help.cat.panel', items: ['rangeSel', 'resize'] },
   { title: 'help.cat.search', items: ['searchWindow', 'search'] },
 ] as const;

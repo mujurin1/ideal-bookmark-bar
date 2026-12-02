@@ -289,8 +289,4 @@ export const ja: Messages = {
   'help.searchWindow': '新しいウィンドウで検索',
   'help.search.key': 'Alt+Enter / {mod}+Enter',
   'help.search': '新しいタブで検索',
-  'help.dragOut.key': 'リンクを外へドラッグ',
-  'help.dragOut': 'ブックマーク・右上のリンク・お気に入りは、タブバーに落とすと開き、アドレスバー・他のウィンドウ・他のアプリへ落とすと URL を渡せます',
-  'help.dropIn.key': '外のリンクを落とす',
-  'help.dropIn': '外のリンク（アドレスバーのアイコン・ページのリンクなど）をバーやパネルに落とすと、その位置にブックマークを追加します。右上のリンク置き場と、お気に入り（カスタムのとき）にも追加できます',
 };

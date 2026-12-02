@@ -288,8 +288,4 @@ export const zh_CN: Messages = {
   'help.searchWindow': '在新窗口中搜索',
   'help.search.key': 'Alt+Enter / {mod}+Enter',
   'help.search': '在搜索框中，于新标签页搜索',
-  'help.dragOut.key': 'Drag a link out',
-  'help.dragOut': 'Drop bookmarks, top-right links and shortcuts on the tab bar to open them, or on the address bar, another window or another app to pass the URL along',
-  'help.dropIn.key': 'Drop a link in',
-  'help.dropIn': 'Drop a link from outside (the address bar icon, a link on a page) on the bar or a panel to add a bookmark there. Also works for the top-right links and for custom shortcuts',
 };
