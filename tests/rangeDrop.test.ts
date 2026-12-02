@@ -125,6 +125,43 @@ test('元の位置（範囲の内側・両端）に落としても何も起き�
   }
 });
 
+test('範囲の直前（上のブロックの末尾の線）→ 上のブロックへ入る（ブロックの一部）', () => {
+  // default:ab | grid:cdef。c, d を b の下へ
+  const br: Break[] = [{ anchor: 'c', mode: 'grid', title: 'G' }];
+  const p = planRangeDrop({ ids: ['c', 'd'], src: { children: C, breaks: br }, index: 2 });
+  assert.equal(p.reorder, true);
+  assert.deepEqual(p.srcChildren, C);
+  assert.deepEqual(show(p.srcChildren, p.srcBreaks), ['default:abcd', 'grid(G):efgh']);
+  assert.deepEqual(p.moves, []);
+});
+
+test('範囲の直前 → ブロック全体でも設定は持っていかず、上のブロックに合流する', () => {
+  // list:ab | grid:cd | list:efgh。c, d を b の下へ（画像 2 の状況）
+  const br: Break[] = [{ anchor: 'a', mode: 'list' }, { anchor: 'c', mode: 'grid' }, { anchor: 'e', mode: 'list' }];
+  const p = planRangeDrop({ ids: ['c', 'd'], src: { children: C, breaks: br }, index: 2 });
+  assert.deepEqual(show(p.srcChildren, p.srcBreaks), ['list:abcd', 'list:efgh']);
+  assert.deepEqual(p.moves, []);
+});
+
+test('範囲の直後（下のブロックの先頭の線）→ 下のブロックへ入る', () => {
+  // grid:abcd | list:efgh。c, d を e の上へ（画像 1 の状況）
+  const br: Break[] = [{ anchor: 'a', mode: 'grid' }, { anchor: 'e', mode: 'list', title: 'L' }];
+  const p = planRangeDrop({ ids: ['c', 'd'], src: { children: C, breaks: br }, index: 4, blockAnchor: 'e' });
+  assert.deepEqual(show(p.srcChildren, p.srcBreaks), ['grid:ab', 'list(L):cdefgh']);
+  assert.deepEqual(p.moves, []);
+  // ブロック全体でも合流する
+  const p2 = planRangeDrop({ ids: ['a', 'b', 'c', 'd'], src: { children: C, breaks: br }, index: 4, blockAnchor: 'e' });
+  assert.deepEqual(show(p2.srcChildren, p2.srcBreaks), ['list(L):abcdefgh']);
+});
+
+test('範囲の直前でも、もともと同じブロック / 上にブロックが無いなら何もしない', () => {
+  const br: Break[] = [{ anchor: 'c', mode: 'grid' }];
+  const p1 = planRangeDrop({ ids: ['d', 'e'], src: { children: C, breaks: br }, index: 3 });
+  assert.equal(p1.reorder, false);
+  const p2 = planRangeDrop({ ids: ['a', 'b'], src: { children: C, breaks: br }, index: 0 });
+  assert.equal(p2.reorder, false);
+});
+
 // ---- 別フォルダ ----
 
 const D = ['x', 'y', 'z'];
