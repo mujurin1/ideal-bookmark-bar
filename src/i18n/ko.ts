@@ -221,6 +221,7 @@ export const ko: Messages = {
   'settings.backup': '백업',
   'settings.export': '내보내기',
   'settings.import': '가져오기…',
+  'settings.importDrop': '내보낸 파일을 여기로 드래그해도 가져올 수 있습니다.',
   'settings.dataHint': '이 확장 프로그램의 모든 설정(레이아웃, 강조, 배경 이미지, 테마, 글꼴, 페이지 설정, 바로가기)을 내보냅니다. 북마크 자체는 포함되지 않습니다.',
 
   'import.confirm': '다음 항목을 파일 내용으로 덮어씁니다.\n\n{items}\n\n계속하시겠습니까?',

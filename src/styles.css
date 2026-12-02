@@ -1022,6 +1022,14 @@ button.danger {
   color: #5f6368;
 }
 
+/* データ：書き出したファイルのドロップ先 */
+.settings section.drop-target {
+  outline: 2px dashed var(--edit);
+  outline-offset: 2px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--edit) 6%, transparent);
+}
+
 /* 長い説明は折りたたむ */
 .settings details.help {
   margin: 4px 0 0 92px;

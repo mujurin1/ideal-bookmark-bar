@@ -235,6 +235,7 @@ export const en = {
   'settings.backup': 'Backup',
   'settings.export': 'Export',
   'settings.import': 'Import…',
+  'settings.importDrop': 'You can also drop an exported file here to import it.',
   'settings.dataHint':
     'Exports all settings of this extension: layout, highlights, background image, theme, text, page settings and shortcuts. Your bookmarks themselves are not included.',
 

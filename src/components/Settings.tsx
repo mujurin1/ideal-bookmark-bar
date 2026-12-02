@@ -469,8 +469,32 @@ const CHROME_NTP = 'chrome://new-tab-page/';
 /** データタブ：全データの書き出し / 読み込み */
 function DataSettings() {
   let importInput!: HTMLInputElement;
+  const [dropping, setDropping] = createSignal(false);
+  const doImport = (f: File) => void run(() => importBackupFile(f), undefined, (m) => toast(t('import.failed', { msg: m })));
+  const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+  // 書き出したファイルをこのセクションに落としても読み込める（ページ全体のドロップ処理には渡さない）
   return (
-    <section>
+    <section
+      classList={{ 'drop-target': dropping() }}
+      onDragOver={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        setDropping(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+      }}
+      onDrop={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setDropping(false);
+        const f = e.dataTransfer?.files[0];
+        if (f) doImport(f);
+      }}
+    >
       <div class="sec-head">
         <h3>{t('settings.data')}</h3>
       </div>
@@ -482,6 +506,7 @@ function DataSettings() {
         </div>
       </div>
       <p class="hint">{t('settings.dataHint')}</p>
+      <p class="hint">{t('settings.importDrop')}</p>
       <input
         ref={importInput}
         type="file"
@@ -490,7 +515,7 @@ function DataSettings() {
         onChange={(e) => {
           const f = e.currentTarget.files?.[0];
           e.currentTarget.value = '';
-          if (f) void run(() => importBackupFile(f), undefined, (m) => toast(t('import.failed', { msg: m })));
+          if (f) doImport(f);
         }}
       />
     </section>

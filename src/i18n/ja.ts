@@ -221,6 +221,7 @@ export const ja: Messages = {
   'settings.backup': 'バックアップ',
   'settings.export': '書き出し',
   'settings.import': '読み込み…',
+  'settings.importDrop': '書き出したファイルをここにドラッグ＆ドロップしても読み込めます。',
   'settings.dataHint':
     'この拡張の設定をすべて書き出します（レイアウト・強調・背景画像・テーマ・文字・表示の設定・お気に入り）。ブックマーク自体は含みません。',
 

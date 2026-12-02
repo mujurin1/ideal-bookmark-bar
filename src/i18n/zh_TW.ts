@@ -221,6 +221,7 @@ export const zh_TW: Messages = {
   'settings.backup': '備份',
   'settings.export': '匯出',
   'settings.import': '匯入…',
+  'settings.importDrop': '也可以將匯出的檔案拖曳到這裡匯入。',
   'settings.dataHint': '匯出這個擴充功能的所有設定（版面配置、醒目顯示、背景圖片、主題、文字、頁面設定和捷徑），不包含書籤本身。',
 
   'import.confirm': '將以檔案內容覆寫下列項目：\n\n{items}\n\n要繼續嗎？',
