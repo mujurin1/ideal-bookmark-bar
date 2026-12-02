@@ -11,10 +11,11 @@ import {
   type DecorColor,
   type FolderLayout,
 } from './repair';
-import { mergeBlock, planDrop, planRangeDrop, setBlockMode, setItemMode, setRangeMode, sortBreaks, splitAt, type DropPlan } from './ops';
-import { setUi } from './ui';
+import { mergeBlock, planDrop, planRangeDrop, planRemove, setBlockMode, setItemMode, setRangeMode, sortBreaks, splitAt, type DropPlan } from './ops';
+import { closeMenusFrom, setUi, ui } from './ui';
 import type { MessageKey } from '../i18n';
 import { abortRecord, addOps, beginRecord, commitRecord, record, registerLayoutAccess, type BmOp } from './history';
+import { toBmTree, treeIds } from './undoPlan';
 
 const MODE_LABEL_KEYS: Record<BlockMode, MessageKey> = { list: 'label.mode.list', grid: 'label.mode.grid', iconRow: 'label.mode.iconRow' };
 import type { BlockMode } from './repair';
@@ -343,6 +344,66 @@ export async function createBookmarkAt(args: {
     commitBreaks(folderId, plan.dstBreaks!, (await chrome.bookmarks.getChildren(folderId)).map((c) => c.id));
   } catch (e) {
     abortRecord();
+    refreshBookmarks();
+    throw e;
+  } finally {
+    locked.delete(folderId);
+    commitRecord();
+  }
+}
+
+/**
+ * ブックマーク / フォルダ（folderId の子の連続した範囲）を削除する。フォルダは中身ごと。
+ * 削除した項目がブロックの先頭なら区切りを次の項目へ引き継ぎ、削除した項目（中身も）のレイアウト・decor も消す。
+ * 元に戻せるよう、中身を含めて履歴に記録する（1 回の操作 = 1 件）。
+ */
+export async function removeBookmarks(folderId: string, ids: readonly string[]) {
+  const children = (await chrome.bookmarks.getChildren(folderId)).map((n) => n.id);
+  const R = children.filter((id) => ids.includes(id));
+  if (!R.length) return;
+  // 中身を含めて控える（元に戻すときに作り直す）
+  const trees = await Promise.all(R.map(async (id) => toBmTree((await chrome.bookmarks.getSubTree(id))[0])));
+  const all = new Set(trees.flatMap(treeIds));
+  const plan = planRemove(children, breaksOf(folderId), R);
+  const before = { layout: plain(state.layout), decor: plain(state.decor) };
+
+  beginRecord('label.delete');
+  locked.add(folderId);
+  batch(() => {
+    setUi('selection', null);
+    if (ui.renaming && all.has(ui.renaming)) setUi('renaming', null);
+    // 削除するフォルダ（中のフォルダも）のパネルは閉じる
+    const level = ui.menus.findIndex((m) => all.has(m.id));
+    if (level >= 0) closeMenusFrom(level);
+    applyLocalOrder(folderId, plan.children);
+    commitBreaks(folderId, plan.breaks, plan.children);
+    for (const id of all) {
+      if (state.layout[id]) setState('layout', id, undefined!);
+      if (state.decor[id]) setState('decor', id, undefined!);
+    }
+  });
+  scheduleSave('layout');
+  scheduleSave('decor');
+  let removed = 0;
+  try {
+    for (const t of trees) {
+      const pos = await positionOf(t.id);
+      await (t.url === undefined ? chrome.bookmarks.removeTree(t.id) : chrome.bookmarks.remove(t.id));
+      removed++;
+      addOps({ kind: 'remove', id: t.id, parentId: pos.parentId, index: pos.index, tree: t });
+    }
+    commitBreaks(folderId, plan.breaks, (await chrome.bookmarks.getChildren(folderId)).map((c) => c.id));
+  } catch (e) {
+    if (!removed) {
+      // 何も消せなかったら、レイアウトも元に戻して記録しない（一部だけ消せた場合は、そこまでを記録に残す）
+      abortRecord();
+      batch(() => {
+        setState('layout', reconcile(before.layout));
+        setState('decor', reconcile(before.decor));
+      });
+      scheduleSave('layout');
+      scheduleSave('decor');
+    }
     refreshBookmarks();
     throw e;
   } finally {

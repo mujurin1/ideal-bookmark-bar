@@ -1,12 +1,24 @@
 // 元に戻す / やり直す（Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y）。履歴は新しいタブを開いている間だけ（メモリ上）。
 // 1 件 = ユーザーの操作 1 回。レイアウト（影響したフォルダの layout と decor）の変更前後と、
-// ブックマークの操作（move / 名前の変更 / 作成。Chrome で確定した位置）を記録する。
+// ブックマークの操作（move / 名前・URL の変更 / 作成 / 削除。Chrome で確定した位置）を記録する。
 import { batch } from 'solid-js';
-import { applyLocalOrder, bm, refreshBookmarks } from './bookmarks';
+import { applyLocalOrder, bm, loadNodes, refreshBookmarks, setAllNodes } from './bookmarks';
 import type { Decor, FolderLayout } from './repair';
 import { clearSelection, toast } from './ui';
 import { t, type MessageKey } from '../i18n';
-import { involvedParents, planReplay, remapKeys, remapLayout, remapOps, renamedIds, type BmOp } from './undoPlan';
+import {
+  involvedParents,
+  planReplay,
+  remapKeys,
+  remapLayout,
+  remapOps,
+  removedIds,
+  renamedIds,
+  toBmTree,
+  urlChangedIds,
+  type BmOp,
+  type BmTree,
+} from './undoPlan';
 
 export type { BmOp } from './undoPlan';
 
@@ -209,6 +221,13 @@ function remapHistory(map: Record<string, string>) {
   }
 }
 
+/** 削除した項目を中身ごと作り直す（作り直した ID を idMap に入れる） */
+async function createTree(parentId: string, index: number, tree: BmTree, idMap: Record<string, string>) {
+  const n = await chrome.bookmarks.create({ parentId, index, title: tree.title, url: tree.url });
+  if (n.id !== tree.id) idMap[tree.id] = n.id;
+  for (const [k, c] of (tree.children ?? []).entries()) await createTree(n.id, k, c, idMap);
+}
+
 async function replay(e: Entry, dir: 'undo' | 'redo'): Promise<boolean> {
   const a = access!;
   const pick = <T,>(c: Change<T>) => (dir === 'undo' ? c.before : c.after);
@@ -223,7 +242,18 @@ async function replay(e: Entry, dir: 'undo' | 'redo'): Promise<boolean> {
       const titles: Record<string, string> = {};
       const rn = renamedIds(e.ops);
       if (rn.length) for (const n of await chrome.bookmarks.get(rn as [string, ...string[]])) titles[n.id] = n.title;
-      plan = planReplay(e.ops, dir, children, titles);
+      const urls: Record<string, string> = {};
+      const un = urlChangedIds(e.ops);
+      if (un.length) for (const n of await chrome.bookmarks.get(un as [string, ...string[]])) urls[n.id] = n.url ?? '';
+      // やり直しで削除する項目は、中身が記録と同じかを確かめる（元に戻した後に外で変わっていないか）
+      const trees: Record<string, BmTree> = {};
+      if (dir === 'redo') {
+        for (const id of removedIds(e.ops)) {
+          const [n] = await chrome.bookmarks.getSubTree(id).catch(() => []);
+          if (n) trees[id] = toBmTree(n);
+        }
+      }
+      plan = planReplay(e.ops, dir, children, titles, { urls, trees });
     } catch {
       plan = { ok: false, reason: 'not found' };
     }
@@ -259,24 +289,38 @@ async function replay(e: Entry, dir: 'undo' | 'redo'): Promise<boolean> {
     });
     if (plan?.ok) {
       const idMap: Record<string, string> = {};
+      const re = (id: string) => idMap[id] ?? id;
       for (const s of plan.steps) {
-        const id = idMap[s.id] ?? s.id;
-        if (s.kind === 'move') await chrome.bookmarks.move(id, { parentId: s.parentId, index: s.index });
+        if (s.kind === 'restore') {
+          await createTree(re(s.parentId), s.index, s.tree, idMap);
+          continue;
+        }
+        const id = re(s.id);
+        if (s.kind === 'move') await chrome.bookmarks.move(id, { parentId: re(s.parentId), index: s.index });
         else if (s.kind === 'rename') await chrome.bookmarks.update(id, { title: s.title });
-        else if (s.kind === 'remove') await chrome.bookmarks.remove(id);
+        else if (s.kind === 'setUrl') await chrome.bookmarks.update(id, { url: s.url });
+        else if (s.kind === 'remove') await (s.folder ? chrome.bookmarks.removeTree(id) : chrome.bookmarks.remove(id));
         else {
-          const n = await chrome.bookmarks.create({ parentId: s.parentId, index: s.index, title: s.title, url: s.url });
+          const n = await chrome.bookmarks.create({ parentId: re(s.parentId), index: s.index, title: s.title, url: s.url });
           if (n.id !== s.id) idMap[s.id] = n.id;
         }
       }
       if (Object.keys(idMap).length) {
-        // 作り直した項目の ID で、履歴とこの記録のレイアウトを付け替えて反映し直す
+        // 作り直した項目の ID で、履歴とこの記録のレイアウトを付け替えて反映し直す。
+        // 先に反映した古い ID のキー（削除したフォルダのレイアウト・decor）は消す。
+        // ブックマークの木も読み直して同じ batch で入れる（新しい ID の項目と区切りを同時に描画する）
         remapHistory(idMap);
         const ls: Record<string, FolderLayout | null> = {};
+        for (const f of Object.keys(layouts)) if (idMap[f]) ls[f] = null;
         for (const [f, c] of Object.entries(e.layouts)) ls[f] = pick(c);
         const ds: Record<string, Decor | null> = {};
+        for (const id of Object.keys(decors)) if (idMap[id]) ds[id] = null;
         for (const [id, c] of Object.entries(e.decors)) ds[id] = pick(c);
-        a.apply(ls, ds);
+        const nodes = await loadNodes();
+        batch(() => {
+          setAllNodes(nodes);
+          a.apply(ls, ds);
+        });
       }
     }
     return true;

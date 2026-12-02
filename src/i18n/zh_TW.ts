@@ -30,6 +30,9 @@ export const zh_TW: Messages = {
   'add.failed': '無法新增：{msg}',
   'drop.notLink': '不是連結',
   'rename.failed': '無法重新命名：{msg}',
+  'delete.failed': '無法刪除：{msg}',
+  'changeUrl.failed': '無法變更網址：{msg}',
+  'changeUrl.title': '變更網址',
 
   'color.red': '紅色',
   'color.orange': '橘色',
@@ -47,6 +50,8 @@ export const zh_TW: Messages = {
   'ctx.makeGroup': '將所選項目設為一個區塊',
   'ctx.editGroup': '編輯區塊…',
   'ctx.rename': '重新命名…',
+  'ctx.changeUrl': '變更網址…',
+  'ctx.delete': '刪除',
   'ctx.openNewTab': '在新分頁中開啟',
   'ctx.openManager': '在書籤管理員中開啟',
 
@@ -100,6 +105,8 @@ export const zh_TW: Messages = {
   'label.width': '面板寬度',
   'label.bgColor': '背景顏色',
   'label.rename': '重新命名',
+  'label.changeUrl': '變更網址',
+  'label.delete': '刪除',
   'label.bookmarkAdd': '新增書籤',
   'label.favAdd': '新增捷徑',
   'label.favEdit': '編輯捷徑',

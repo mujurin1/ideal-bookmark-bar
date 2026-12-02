@@ -30,6 +30,9 @@ export const zh_CN: Messages = {
   'add.failed': '无法添加：{msg}',
   'drop.notLink': '不是链接',
   'rename.failed': '无法重命名：{msg}',
+  'delete.failed': '无法删除：{msg}',
+  'changeUrl.failed': '无法更改网址：{msg}',
+  'changeUrl.title': '更改网址',
 
   'color.red': '红色',
   'color.orange': '橙色',
@@ -47,6 +50,8 @@ export const zh_CN: Messages = {
   'ctx.makeGroup': '将所选项设为一个区块',
   'ctx.editGroup': '编辑区块…',
   'ctx.rename': '重命名…',
+  'ctx.changeUrl': '更改网址…',
+  'ctx.delete': '删除',
   'ctx.openNewTab': '在新标签页中打开',
   'ctx.openManager': '在书签管理器中打开',
 
@@ -100,6 +105,8 @@ export const zh_CN: Messages = {
   'label.width': '面板宽度',
   'label.bgColor': '背景色',
   'label.rename': '重命名',
+  'label.changeUrl': '更改网址',
+  'label.delete': '删除',
   'label.bookmarkAdd': '添加书签',
   'label.favAdd': '添加快捷方式',
   'label.favEdit': '修改快捷方式',

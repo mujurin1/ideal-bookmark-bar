@@ -103,6 +103,8 @@ interface UiState {
   blockEditor: BlockEditor | null;
   /** お気に入りの追加 / 編集ポップオーバー（id が無ければ追加） */
   favEditor: { x: number; y: number; id?: string; target?: 'fav' | 'corner'; loc?: { group: string | null; index: number } } | null;
+  /** ブックマークの URL の変更ポップオーバー */
+  urlEditor: { x: number; y: number; id: string } | null;
   /** 開いている右上のグループのパネル */
   cornerOpen: string | null;
   /** その場で名前を変更中の右上の項目 */
@@ -125,6 +127,7 @@ export const [ui, setUi] = createStore<UiState>({
   ctxMenu: null,
   blockEditor: null,
   favEditor: null,
+  urlEditor: null,
   cornerOpen: null,
   cornerRenaming: null,
   cornerLine: null,
@@ -168,10 +171,10 @@ export function closeMenusFrom(level: number) {
 export const closeAllMenus = () => closeMenusFrom(0);
 
 export function closePopovers() {
-  setUi({ ctxMenu: null, blockEditor: null, favEditor: null });
+  setUi({ ctxMenu: null, blockEditor: null, favEditor: null, urlEditor: null });
 }
 
-export const hasPopover = () => !!(ui.ctxMenu || ui.blockEditor || ui.favEditor);
+export const hasPopover = () => !!(ui.ctxMenu || ui.blockEditor || ui.favEditor || ui.urlEditor);
 
 // ---- ホバーでフライアウトを開閉するためのタイマー ----
 let hoverTimer: number | undefined;

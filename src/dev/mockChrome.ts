@@ -206,6 +206,14 @@ export function installMockChrome() {
     return { ...node, parentId: np.id, index };
   };
 
+  let nextMockId = 10000;
+  const removeNode = (id: string) => {
+    const p = findParent(root, id);
+    if (!p) throw new Error(`not found: ${id}`);
+    p.children = p.children!.filter((c) => c.id !== id);
+    mock.bookmarks.onRemoved.fire(id, { parentId: p.id });
+  };
+
   const mock = {
     bookmarks: {
       getTree: async () => [structuredClone(root)],
@@ -216,9 +224,10 @@ export function installMockChrome() {
           const { children: _c, ...rest } = n;
           return { ...rest, parentId: p?.id, index: p?.children?.findIndex((c) => c.id === id) };
         }),
-      update: async (id: string, changes: { title?: string }) => {
+      update: async (id: string, changes: { title?: string; url?: string }) => {
         const n = findByIdIn(root, id)!;
         if (changes.title !== undefined) n.title = changes.title;
+        if (changes.url !== undefined && n.url !== undefined) n.url = changes.url;
         mock.bookmarks.onChanged.fire(id, changes);
         return { ...n };
       },
@@ -227,6 +236,19 @@ export function installMockChrome() {
         return c;
       }),
       move: async (id: string, dest: { parentId?: string; index?: number }) => moveNode(id, dest),
+      getSubTree: async (id: string) => [structuredClone(findByIdIn(root, id)!)],
+      create: async (d: { parentId: string; index?: number; title?: string; url?: string }) => {
+        const p = findByIdIn(root, d.parentId);
+        if (!p?.children) throw new Error('invalid parent');
+        const n: MockNode = { id: String(nextMockId++), parentId: p.id, title: d.title ?? '' };
+        if (d.url !== undefined) n.url = d.url;
+        else n.children = [];
+        p.children.splice(d.index ?? p.children.length, 0, n);
+        mock.bookmarks.onCreated.fire(n.id, n);
+        return { ...n, index: p.children.indexOf(n) };
+      },
+      remove: async (id: string) => removeNode(id),
+      removeTree: async (id: string) => removeNode(id),
       onCreated: event(),
       onRemoved: event(),
       onChanged: event(),

@@ -385,17 +385,7 @@ export function planRangeDrop(args: {
     dstChildren.splice(pos, 0, ...R);
   }
 
-  // 移動元：範囲内の目印を範囲の直後の項目へ（最後の 1 つだけ。それ以外のブロックは範囲内で完結しているので削除）
-  const srcAnchors = new Set(src.breaks.map((b) => b.anchor));
-  const next = src.children.slice(to + 1).find((id) => !inR.has(id));
-  const inRangeBreaks = src.breaks.filter((b) => inR.has(b.anchor));
-  const lastInRange = inRangeBreaks.reduce<Break | null>(
-    (acc, b) => (!acc || src.children.indexOf(b.anchor) > src.children.indexOf(acc.anchor) ? b : acc),
-    null,
-  );
-  const detached: Break[] = src.breaks
-    .filter((b) => !inR.has(b.anchor))
-    .concat(lastInRange && !carried && next !== undefined && !srcAnchors.has(next) ? [{ ...lastInRange, anchor: next }] : []);
+  const detached = detachRange(src.children, src.breaks, inR, !carried);
 
   // 移動先の区切り
   const base = dst ? [...dst.breaks] : detached;
@@ -425,6 +415,39 @@ export function planRangeDrop(args: {
     dstBreaks: sortBreaks(dstChildren, placed),
     moves,
   };
+}
+
+/**
+ * 範囲 inR（連続した項目）を取り除くときの区切り：範囲内に目印があった区切りは、範囲の直後の（範囲外の）項目へ
+ * 引き継ぐ（最後の 1 つだけ。それ以外のブロックは範囲内で完結しているので削除）。直後の項目にすでに目印があるか、
+ * 直後に項目が無ければ削除。carry = false なら引き継がない。返す区切りは並び替えていない。
+ */
+function detachRange(children: readonly string[], breaks: readonly Break[], inR: ReadonlySet<string>, carry = true): Break[] {
+  const R = children.filter((id) => inR.has(id));
+  if (!R.length) return [...breaks];
+  const to = children.indexOf(R[R.length - 1]);
+  const anchors = new Set(breaks.map((b) => b.anchor));
+  const next = children.slice(to + 1).find((id) => !inR.has(id));
+  const lastInRange = breaks
+    .filter((b) => inR.has(b.anchor))
+    .reduce<Break | null>((acc, b) => (!acc || children.indexOf(b.anchor) > children.indexOf(acc.anchor) ? b : acc), null);
+  return breaks
+    .filter((b) => !inR.has(b.anchor))
+    .concat(lastInRange && carry && next !== undefined && !anchors.has(next) ? [{ ...lastInRange, anchor: next }] : []);
+}
+
+/**
+ * 項目（連続した範囲）の削除後の並びと区切り。削除した項目がブロックの先頭なら、区切りは次の項目へ引き継ぐ
+ * （範囲の移動の移動元と同じ規則）。
+ */
+export function planRemove(
+  children: readonly string[],
+  breaks: readonly Break[],
+  ids: readonly string[],
+): { children: string[]; breaks: Break[] } {
+  const inR = new Set(ids);
+  const rest = children.filter((id) => !inR.has(id));
+  return { children: rest, breaks: sortBreaks(rest, detachRange(children, breaks, inR)) };
 }
 
 /**

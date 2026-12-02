@@ -30,6 +30,9 @@ export const ko: Messages = {
   'add.failed': '추가할 수 없습니다: {msg}',
   'drop.notLink': '링크가 아닙니다',
   'rename.failed': '이름을 바꿀 수 없습니다: {msg}',
+  'delete.failed': '삭제할 수 없습니다: {msg}',
+  'changeUrl.failed': 'URL을 변경할 수 없습니다: {msg}',
+  'changeUrl.title': 'URL 변경',
 
   'color.red': '빨간색',
   'color.orange': '주황색',
@@ -47,6 +50,8 @@ export const ko: Messages = {
   'ctx.makeGroup': '선택 항목을 블록으로',
   'ctx.editGroup': '블록 편집…',
   'ctx.rename': '이름 바꾸기…',
+  'ctx.changeUrl': 'URL 변경…',
+  'ctx.delete': '삭제',
   'ctx.openNewTab': '새 탭에서 열기',
   'ctx.openManager': '북마크 관리자에서 열기',
 
@@ -100,6 +105,8 @@ export const ko: Messages = {
   'label.width': '패널 너비',
   'label.bgColor': '배경색',
   'label.rename': '이름 바꾸기',
+  'label.changeUrl': 'URL 변경',
+  'label.delete': '삭제',
   'label.bookmarkAdd': '북마크 추가',
   'label.favAdd': '바로가기 추가',
   'label.favEdit': '바로가기 수정',

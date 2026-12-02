@@ -34,6 +34,9 @@ export const en = {
   'add.failed': "Couldn't add: {msg}",
   'drop.notLink': 'Not a link',
   'rename.failed': "Couldn't rename: {msg}",
+  'delete.failed': "Couldn't delete: {msg}",
+  'changeUrl.failed': "Couldn't change URL: {msg}",
+  'changeUrl.title': 'Change URL',
 
   // ---- colors ----
   'color.red': 'Red',
@@ -53,8 +56,10 @@ export const en = {
   'ctx.makeGroup': 'Make selection a block',
   'ctx.editGroup': 'Edit block…',
   'ctx.rename': 'Rename…',
+  'ctx.changeUrl': 'Change URL…',
+  'ctx.delete': 'Delete',
   'ctx.openNewTab': 'Open in new tab',
-  'ctx.openManager': 'Open in bookmark manager',
+  'ctx.openManager': 'Open in Bookmark Manager',
 
   // ---- group settings ----
   'group.title': 'Block settings',
@@ -111,6 +116,8 @@ export const en = {
   'label.width': 'Panel width',
   'label.bgColor': 'Background color',
   'label.rename': 'Rename',
+  'label.changeUrl': 'Change URL',
+  'label.delete': 'Delete',
   'label.bookmarkAdd': 'Add bookmark',
   'label.favAdd': 'Add shortcut',
   'label.favEdit': 'Edit shortcut',

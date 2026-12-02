@@ -833,7 +833,8 @@ button.danger {
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 200;
+  /* バー（50）より下にして、フォルダのパネルが重なったときはパネルを上に出す */
+  z-index: 45;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -866,7 +867,8 @@ button.danger {
   position: fixed;
   right: 16px;
   bottom: 68px;
-  z-index: 300;
+  /* 右下のボタンと同じ層（フォルダのパネルより下） */
+  z-index: 45;
   width: 420px;
   max-width: calc(100vw - 32px);
   /* タブで中身の量が違っても高さ（＝上端の位置）が変わらないよう固定。足りない分はスクロール */
@@ -1247,10 +1249,17 @@ button.danger {
   color: var(--text-sub);
 }
 
-.fav-editor form {
+.fav-editor form,
+.url-editor form {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* 長い URL を入れるので広めに */
+.popover.url-editor {
+  width: min(520px, calc(100vw - 16px));
+  max-width: none;
 }
 
 .popover .error {

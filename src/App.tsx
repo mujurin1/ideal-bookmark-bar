@@ -2,7 +2,7 @@ import { createEffect, onCleanup, onMount, Show } from 'solid-js';
 import { Background } from './components/Background';
 import { t } from './i18n';
 import { BookmarkBar } from './components/BookmarkBar';
-import { ContextMenus } from './components/ContextMenus';
+import { ContextMenus, deleteItems } from './components/ContextMenus';
 import { DragLayer } from './components/DragLayer';
 import { MenuStack } from './components/Flyout';
 import { Corner } from './components/Corner';
@@ -90,6 +90,14 @@ export function App() {
         e.preventDefault();
         if (e.key.toLowerCase() === 'y' || e.shiftKey) void redo();
         else void undo();
+        return;
+      }
+      // 範囲の選択中に Delete で、選択した項目を削除する（入力欄では文字の削除）
+      if (e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        const s = ui.selection;
+        if (!s || isEditable(e.target) || isEditable(document.activeElement) || ui.drag || ui.rangeSel) return;
+        e.preventDefault();
+        deleteItems(s.folderId, s.ids);
         return;
       }
       if (e.key !== 'Escape') return;

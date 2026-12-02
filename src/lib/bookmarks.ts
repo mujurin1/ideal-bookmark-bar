@@ -25,6 +25,11 @@ export const OTHER_ID = '2';
 export const isFolder = (n: BNode | undefined): boolean => !!n && n.url === undefined;
 
 async function refresh() {
+  setAllNodes(await loadNodes());
+}
+
+/** chrome.bookmarks の今の木を読む（store には入れない） */
+export async function loadNodes(): Promise<Record<string, BNode>> {
   const tree = await chrome.bookmarks.getTree();
   const nodes: Record<string, BNode> = {};
   const walk = (n: chrome.bookmarks.BookmarkTreeNode) => {
@@ -36,6 +41,11 @@ async function refresh() {
     n.children?.forEach(walk);
   };
   tree.forEach(walk);
+  return nodes;
+}
+
+/** loadNodes で読んだ木を store に入れる（レイアウトと同じ batch で反映したいときに分けて呼ぶ） */
+export function setAllNodes(nodes: Record<string, BNode>) {
   setState('nodes', reconcile(nodes));
   setState('loaded', true);
 }

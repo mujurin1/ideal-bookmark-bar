@@ -33,8 +33,10 @@ Turn off **Show bookmarks bar** in Chrome's menu → Bookmarks and lists (`Ctrl+
 | Right-click an item → Edit block… | Change the heading, view and columns; merge with the block above or below |
 | Right-click an item → a color dot | Background color (7 colors; the crossed dot removes it) |
 | Right-click an item → Rename… | Rename in place (Enter to confirm, Esc to cancel) |
+| Right-click an item → Change URL… | Change a bookmark's URL (Enter to confirm, Esc to cancel) |
+| Right-click an item → Delete | Delete a bookmark or a folder (with its contents). `Ctrl+Z` brings it back, including its layout and colors |
 | Click a heading | Collapse or expand the block |
-| Hold the right mouse button and drag inside a menu | Select a range. When you release, a menu for the selection appears (change the view of just the range, color it, or make it a block). The selection stays after the menu closes, and dragging it moves the whole range. Press Esc or click elsewhere to clear it |
+| Hold the right mouse button and drag inside a menu | Select a range. When you release, a menu for the selection appears (change the view of just the range, color it, make it a block, or delete it). The Delete key also deletes the selection. The selection stays after the menu closes, and dragging it moves the whole range. Press Esc or click elsewhere to clear it |
 | Drag an item | Reorder bookmarks. Drop onto a folder to move into it; hover to open it. Bar items can be dragged too. Esc cancels |
 | Drag the right edge of a menu | Resize the menu (double-click to reset) |
 | `Ctrl+Z` / `Ctrl+Shift+Z`, `Ctrl+Y` | Undo / redo (for changes made while this tab is open; nothing is undone if the bookmarks were changed elsewhere) |

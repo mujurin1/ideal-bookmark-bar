@@ -1,12 +1,13 @@
-// 右クリックメニュー（表示の切り替え・背景色・区切り・名前の変更など）と、ブロックの設定ポップオーバー
-import { For, Show } from 'solid-js';
+// 右クリックメニュー（表示の切り替え・背景色・区切り・名前 / URL の変更・削除など）と、ブロックの設定・URL の変更のポップオーバー
+import { createSignal, For, Show } from 'solid-js';
 import { t, type MessageKey } from '../i18n';
 import { bm, isFolder } from '../lib/bookmarks';
-import { isBookmarklet, isExtension, isSpecialUrl, openBookmarkManager, openSpecialUrl } from '../lib/chromeApi';
+import { openBookmarkManager } from '../lib/chromeApi';
 import {
   DECOR_COLORS,
   layoutState,
   mergeBlockIn,
+  removeBookmarks,
   setBlockModeIn,
   setDecor,
   setRangeModeIn,
@@ -17,11 +18,12 @@ import {
 } from '../lib/layout';
 import { blockOf, effectiveColumns, mergeTargets, rangeBlockMode } from '../lib/ops';
 import { BLOCK_MODES } from '../lib/repair';
-import { closePopovers, setUi, ui, type CtxMenu } from '../lib/ui';
+import { closePopovers, setUi, toast, ui, type CtxMenu } from '../lib/ui';
 import { modeLabel } from './Block';
 import { Floating } from './Floating';
 import { CornerMenu, FavEditor, FavMenu } from './FavMenus';
-import { record } from '../lib/history';
+import { addOps, record } from '../lib/history';
+import { normalizeUrl } from '../lib/favPure';
 
 export function ContextMenus() {
   return (
@@ -43,6 +45,9 @@ export function ContextMenus() {
       <Show when={ui.blockEditor && !ui.blockEditor.titleOnly ? ui.blockEditor : null} keyed>
         {(b) => <BlockEditor x={b.x} y={b.y} folderId={b.folderId} first={b.first} />}
       </Show>
+      <Show when={ui.urlEditor} keyed>
+        {(u) => <UrlEditor x={u.x} y={u.y} id={u.id} />}
+      </Show>
     </>
   );
 }
@@ -51,9 +56,12 @@ const MENU_MODES = BLOCK_MODES;
 
 const colorLabel = (c: DecorColor) => t(`color.${c}` as MessageKey);
 
-function openInNewTab(url: string) {
-  if (isSpecialUrl(url) || !isExtension()) openSpecialUrl(url, 'tab');
-  else void chrome.tabs.create({ url, active: false });
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** 項目（範囲なら範囲内の全項目）を削除する。範囲の選択中に Delete キーでも呼ぶ */
+export function deleteItems(folderId: string, ids: readonly string[]) {
+  closePopovers();
+  removeBookmarks(folderId, ids).catch((e: unknown) => toast(t('delete.failed', { msg: errMsg(e) })));
 }
 
 function ItemMenu(props: { menu: CtxMenu }) {
@@ -167,15 +175,21 @@ function ItemMenu(props: { menu: CtxMenu }) {
           {t('ctx.rename')}
         </button>
       </Show>
-      <Show when={m.kind !== 'folder' && (range || node()?.url)}>
-        <button
-          class="ctx-item"
-          disabled={!!range || isBookmarklet(node()?.url ?? '')}
-          onClick={run(() => openInNewTab(node()!.url!))}
-        >
+      {/* URL の変更はブックマークだけ（範囲では選べない）。最上位のフォルダ（その他のブックマークなど）は削除できない */}
+      <Show when={m.kind !== 'folder' && (range || node()?.url !== undefined)}>
+        <button class="ctx-item" disabled={!!range} onClick={() => setUi({ ctxMenu: null, urlEditor: { x: m.x, y: m.y, id: m.id } })}>
           <span class="check" />
-          {t('ctx.openNewTab')}
+          {t('ctx.changeUrl')}
         </button>
+      </Show>
+      <Show when={m.kind !== 'folder' && node() && node()!.parentId !== '0'}>
+        <button class="ctx-item" onClick={() => deleteItems(m.folderId, targets())}>
+          <span class="check" />
+          {t('ctx.delete')}
+        </button>
+      </Show>
+      <Show when={m.kind !== 'folder'}>
+        <div class="ctx-sep" />
       </Show>
       <button
         class="ctx-item"
@@ -184,6 +198,64 @@ function ItemMenu(props: { menu: CtxMenu }) {
         <span class="check" />
         {t('ctx.openManager')}
       </button>
+    </Floating>
+  );
+}
+
+/** ブックマークの URL を変更するポップオーバー（Enter で確定、Esc で取り消し） */
+function UrlEditor(props: { x: number; y: number; id: string }) {
+  const initial = bm.nodes[props.id]?.url ?? '';
+  const [url, setUrl] = createSignal(initial);
+  const [error, setError] = createSignal('');
+  const submit = (e: Event) => {
+    e.preventDefault();
+    const raw = url().trim();
+    // ブックマークレットは空白を含むことがあるので、そのまま使う
+    const next = /^javascript:/i.test(raw) ? raw : normalizeUrl(raw);
+    if (!next) {
+      setError(t('fav.badUrl'));
+      return;
+    }
+    closePopovers();
+    if (next === initial) return;
+    const id = props.id;
+    chrome.bookmarks
+      .update(id, { url: next })
+      .then((n) => record('label.changeUrl', () => addOps({ kind: 'url', id, from: initial, to: n.url ?? next })))
+      .catch((err: unknown) => toast(t('changeUrl.failed', { msg: errMsg(err) })));
+  };
+  return (
+    <Floating x={props.x + 8} y={props.y + 8} class="popover url-editor">
+      <form onSubmit={submit}>
+        <div class="pop-title">{t('changeUrl.title')}</div>
+        <Show when={bm.nodes[props.id]?.title}>
+          <div class="pop-sub">{bm.nodes[props.id]!.title}</div>
+        </Show>
+        <label class="field">
+          <span>{t('fav.url')}</span>
+          <input
+            type="text"
+            value={url()}
+            spellcheck={false}
+            ref={(el) => queueMicrotask(() => el.select())}
+            onInput={(e) => {
+              setUrl(e.currentTarget.value);
+              setError('');
+            }}
+          />
+        </label>
+        <Show when={error()}>
+          <p class="error">{error()}</p>
+        </Show>
+        <div class="pop-actions">
+          <button type="button" onClick={closePopovers}>
+            {t('common.cancel')}
+          </button>
+          <button type="submit" class="primary">
+            {t('common.save')}
+          </button>
+        </div>
+      </form>
     </Floating>
   );
 }
