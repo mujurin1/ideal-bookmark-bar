@@ -3,12 +3,12 @@ import { createSignal, For, onMount, Show } from 'solid-js';
 import { t } from '../i18n';
 import { cornerState, moveCornerItem, renameCorner, type CornerGroup, type CornerItem, type CornerLink } from '../lib/corner';
 import { cornerHover, cornerHoverEnd, cornerTargetAt, type CornerTarget } from '../lib/cornerDrop';
+import { startInternalDrag, type Link } from '../lib/dnd';
+import { linkDrop, linkLeave, linkOver } from '../lib/linkDrop';
 import { ntpState } from '../lib/ntp';
 import { clearSelection, closePopovers, setUi, ui } from '../lib/ui';
 import { Favicon } from './Favicon';
 import { handleLinkAuxClick, handleLinkClick } from './linkHandlers';
-
-const THRESHOLD = 5;
 
 /** 9 点のアイコン（Google アプリのランチャーのボタン） */
 const DotsIcon = () => (
@@ -20,57 +20,55 @@ const DotsIcon = () => (
 // ---- 置き場の中のドラッグ（並べ替え、グループへの出し入れ） ----
 const [dragId, setDragId] = createSignal<string | null>(null);
 
-function startCornerDrag(e: PointerEvent, item: CornerItem) {
-  if (e.button !== 0 || ui.cornerRenaming) return;
-  const sx = e.clientX;
-  const sy = e.clientY;
-  let dragging = false;
+/** 置き場の項目の dragstart。リンクはリンクとしてもドラッグされ（外へ・バーやパネル・お気に入りへコピーできる）、
+ *  置き場の中では並べ替え・グループへの出し入れ */
+function startCornerDrag(e: DragEvent & { currentTarget: Element }, item: CornerItem) {
+  if (ui.cornerRenaming) {
+    // 名前の入力欄の文字のドラッグはそのまま
+    if (!(e.target as Element).closest('input')) e.preventDefault();
+    return;
+  }
+  const link: Link | null = item.kind === 'link' ? { url: item.url, title: item.title } : null;
+  const scope = { corner: false, fav: true };
   let target: CornerTarget | null | undefined;
-
-  const move = (ev: PointerEvent) => {
-    if (!dragging) {
-      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < THRESHOLD) return;
-      dragging = true;
-      setDragId(item.id);
-      closePopovers();
-      document.documentElement.classList.add('dragging');
-    }
-    target = cornerTargetAt(ev.clientX, ev.clientY, item.kind, item.id);
-    cornerHover(target);
-  };
-  const finish = (commit: boolean) => {
-    window.removeEventListener('pointermove', move, true);
-    window.removeEventListener('pointerup', up, true);
-    window.removeEventListener('pointercancel', cancel, true);
-    document.removeEventListener('keydown', key, true);
-    document.documentElement.classList.remove('dragging');
-    cornerHoverEnd();
-    setDragId(null);
-    if (commit && dragging && target) moveCornerItem(item.id, target.loc);
-  };
-  const up = () => {
-    if (dragging) {
-      const stop = (ev: Event) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-      };
-      window.addEventListener('click', stop, { capture: true, once: true });
-      window.setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
-    }
-    finish(true);
-  };
-  const cancel = () => finish(false);
-  const key = (ev: KeyboardEvent) => {
-    if (ev.key === 'Escape' && dragging) {
-      ev.preventDefault();
-      ev.stopImmediatePropagation();
-      finish(false);
-    }
-  };
-  window.addEventListener('pointermove', move, true);
-  window.addEventListener('pointerup', up, true);
-  window.addEventListener('pointercancel', cancel, true);
-  document.addEventListener('keydown', key, true);
+  let mode: 'own' | 'link' | null = null;
+  closePopovers();
+  startInternalDrag(
+    e,
+    {
+      over(x, y) {
+        target = cornerTargetAt(x, y, item.kind, item.id);
+        if (target !== undefined) {
+          linkLeave(scope);
+          cornerHover(target);
+          mode = 'own';
+          return target ? 'move' : null;
+        }
+        cornerHoverEnd();
+        const eff = link ? linkOver(x, y, scope) : undefined;
+        mode = eff !== undefined ? 'link' : null;
+        return eff ?? null;
+      },
+      drop() {
+        if (mode === 'own' && target) {
+          cornerHoverEnd();
+          moveCornerItem(item.id, target.loc);
+        } else if (mode === 'link' && link) linkDrop(link, scope);
+      },
+      leave() {
+        cornerHoverEnd();
+        linkLeave(scope);
+      },
+      end() {
+        cornerHoverEnd();
+        linkLeave(scope);
+        setDragId(null);
+      },
+    },
+    link ? [link] : [],
+    { icon: e.currentTarget.querySelector('img.favicon, svg'), title: item.title || (link?.url ?? '') },
+  );
+  setDragId(item.id);
 }
 
 function openMenu(e: MouseEvent, item: CornerItem) {
@@ -138,10 +136,9 @@ function LinkButton(props: { link: CornerLink; index: number }) {
           classList={{ 'ctx-target': targeted(), 'drag-source': dragId() === l().id }}
           href={l().url}
           title={l().display === 'text' ? l().url : `${l().title}\n${l().url}`}
-          draggable={false}
           onClick={(e) => handleLinkClick(e, l().url)}
           onAuxClick={(e) => handleLinkAuxClick(e, l().url)}
-          onPointerDown={(e) => startCornerDrag(e, l())}
+          onDragStart={(e) => startCornerDrag(e, l())}
           onContextMenu={(e) => openMenu(e, l())}
         >
           <Show when={l().display !== 'text'}>
@@ -173,7 +170,8 @@ function GroupButton(props: { group: CornerGroup; index: number }) {
           aria-label={g().title}
           aria-expanded={open()}
           onClick={() => setUi('cornerOpen', open() ? null : g().id)}
-          onPointerDown={(e) => startCornerDrag(e, g())}
+          draggable={true}
+          onDragStart={(e) => startCornerDrag(e, g())}
           onContextMenu={(e) => openMenu(e, g())}
         >
           <DotsIcon />
@@ -194,13 +192,12 @@ function GroupButton(props: { group: CornerGroup; index: number }) {
                     classList={{ 'ctx-target': ui.ctxMenu?.kind === 'corner' && ui.ctxMenu.id === it.id }}
                     href={it.url}
                     title={`${it.title}\n${it.url}`}
-                    draggable={false}
                     onClick={(e) => {
                       if (ui.cornerRenaming === it.id) e.preventDefault();
                       else handleLinkClick(e, it.url);
                     }}
                     onAuxClick={(e) => handleLinkAuxClick(e, it.url)}
-                    onPointerDown={(e) => startCornerDrag(e, it)}
+                    onDragStart={(e) => startCornerDrag(e, it)}
                     onContextMenu={(e) => openMenu(e, it)}
                   >
                     <span class="corner-tile-icon">

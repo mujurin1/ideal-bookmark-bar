@@ -2,7 +2,7 @@
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import { t, type MessageKey } from '../i18n';
 import { bm, isFolder } from '../lib/bookmarks';
-import { startItemPointer } from '../lib/drag';
+import { startItemDrag, startItemPointer } from '../lib/drag';
 import { startRightPointer } from '../lib/rangeSelect';
 import { layoutState, updateBlock, type BlockMode } from '../lib/layout';
 import type { BlockSpec } from '../lib/repair';
@@ -233,8 +233,10 @@ function Item(props: ItemProps) {
         );
       return;
     }
-    startItemPointer(e, props.id, props.folderId);
+    startItemPointer(e, props.id);
   };
+
+  const onDragStart = (e: DragEvent & { currentTarget: Element }) => startItemDrag(e, props.id, props.folderId);
 
   const classes = () => ({
     item: true,
@@ -280,7 +282,7 @@ function Item(props: ItemProps) {
                 style={style()}
                 href={node().url}
                 title={linkTooltip(node())}
-                draggable={false}
+                onDragStart={onDragStart}
                 onClick={(e) => handleLinkClick(e, node().url!)}
                 onAuxClick={(e) => handleLinkAuxClick(e, node().url!)}
                 onPointerDown={onPointerDown}
@@ -299,6 +301,8 @@ function Item(props: ItemProps) {
               classList={classes()}
               style={style()}
               title={props.mode === 'iconRow' ? node().title : undefined}
+              draggable={true}
+              onDragStart={onDragStart}
               onClick={(e) => {
                 cancelHover();
                 // 開いているサブフォルダをクリックしても閉じない（開くだけ）

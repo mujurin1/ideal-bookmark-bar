@@ -50,6 +50,11 @@ export function applyLocalOrder(folderId: string, children: readonly string[], m
   if (movedId && state.nodes[movedId]) setState('nodes', movedId, 'parentId', folderId);
 }
 
+/** 楽観的更新：作ったブックマークを先に store へ入れる（並びは applyLocalOrder で） */
+export function addLocalNode(node: BNode) {
+  if (!state.nodes[node.id]) setState('nodes', node.id, node);
+}
+
 /** 楽観的更新が外れたとき（move の失敗など）に、実際の状態へ戻す */
 export function refreshBookmarks() {
   scheduleRefresh();

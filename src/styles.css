@@ -458,11 +458,6 @@ a {
 }
 
 /* ===== ドラッグ＆ドロップ ===== */
-html.dragging,
-html.dragging * {
-  cursor: grabbing !important;
-}
-
 .item.drag-source {
   background: var(--panel-active);
   outline: 1px dashed #8ab4f8;
@@ -496,8 +491,10 @@ html.dragging * {
   pointer-events: none;
 }
 
-/* プレビューは文字が少し薄くなっても構わない（ClearType 条件の例外） */
-.drag-ghost {
+/* プレビューは文字が少し薄くなっても構わない（ClearType 条件の例外）。
+   .drag-image は setDragImage 用（画面の外に置いて絵だけ使う）、.drag-ghost はスクリーンショット用のページ内の札 */
+.drag-ghost,
+.drag-image {
   position: fixed;
   z-index: 1600;
   display: flex;
@@ -513,7 +510,17 @@ html.dragging * {
   pointer-events: none;
 }
 
-.drag-ghost .drag-count {
+/* 影は絵の外にはみ出して切れるので、枠線にする */
+.drag-image {
+  left: -10000px;
+  top: 0;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  box-shadow: none;
+}
+
+.drag-ghost .drag-count,
+.drag-image .drag-count {
   flex: 0 0 auto;
   padding: 0 6px;
   border-radius: 8px;
@@ -522,7 +529,8 @@ html.dragging * {
   font-size: 0.9em;
 }
 
-.drag-ghost span {
+.drag-ghost span,
+.drag-image span {
   overflow: hidden;
   text-overflow: ellipsis;
 }

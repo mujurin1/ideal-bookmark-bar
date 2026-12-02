@@ -1,17 +1,17 @@
 // 検索バーとお気に入り（タイル）
-import { createSignal, For, onCleanup, Show } from 'solid-js';
+import { For, onCleanup, Show } from 'solid-js';
 import { t } from '../i18n';
 import { favState, moveFav, visibleTopSites, type FavItem } from '../lib/favorites';
 import { doodleCache } from '../lib/doodle';
 import { fitSize, GOOGLE_LOGO } from '../lib/doodlePure';
 import { ntpState } from '../lib/ntp';
-import { addCornerLink, type CornerLoc } from '../lib/corner';
-import { cornerHover, cornerHoverEnd, cornerTargetAt } from '../lib/cornerDrop';
+import { startInternalDrag } from '../lib/dnd';
+import { favDrag, favHover, favHoverEnd, favTileTarget, setFavDrag } from '../lib/favDrop';
+import { linkDrop, linkLeave, linkOver } from '../lib/linkDrop';
 import { clearSelection, closePopovers, setUi, toast, ui } from '../lib/ui';
 import { Favicon } from './Favicon';
 import { handleLinkAuxClick, handleLinkClick } from './linkHandlers';
 
-const THRESHOLD = 5;
 
 /** Chrome の既定の検索エンジンで検索する（dev のモックでは Google を開く） */
 function search(text: string, newTab: boolean) {
@@ -68,95 +68,52 @@ function SearchBox() {
   );
 }
 
-// ---- タイルの並べ替え（自分で登録したリストだけ） ----
-const [dragState, setDragState] = createSignal<{ id: string; line: { left: number; top: number; height: number } | null } | null>(null);
+// ---- タイルのドラッグ ----
 
-/** タイルのドラッグ。自分で登録したタイル（id あり）は並べ替え、どのタイルも右上の置き場にはコピーできる */
-function startTileDrag(e: PointerEvent, tile: { id?: string; title: string; url: string }) {
-  if (e.button !== 0) return;
-  const id = tile.id ?? tile.url;
-  const sx = e.clientX;
-  const sy = e.clientY;
-  let dragging = false;
+/**
+ * タイルの dragstart。リンクとしてもドラッグされる（外へ・右上の置き場・バーやパネルへコピーできる）。
+ * 自分で登録したタイル（id あり）は、それ以外の場所では一番近いタイルの前後へ並べ替える
+ */
+function startTileDrag(e: DragEvent & { currentTarget: Element }, tile: { id?: string; title: string; url: string }) {
+  const link = { url: tile.url, title: tile.title };
+  const scope = { corner: true, fav: false };
+  let mode: 'link' | 'own' | null = null;
   let index: number | null = null;
-  let cornerLoc: CornerLoc | null = null;
-
-  const target = (x: number, y: number) => {
-    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('.fav-tile[data-fav-index]');
-    const tiles = Array.from(document.querySelectorAll<HTMLElement>('.fav-tile[data-fav-index]'));
-    const tile =
-      el ??
-      tiles.reduce<HTMLElement | null>((best, t) => {
-        const r = t.getBoundingClientRect();
-        const d = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
-        const br = best?.getBoundingClientRect();
-        return !best || d < Math.hypot(br!.left + br!.width / 2 - x, br!.top + br!.height / 2 - y) ? t : best;
-      }, null);
-    if (!tile) return null;
-    const r = tile.getBoundingClientRect();
-    const before = x < r.left + r.width / 2;
-    return {
-      index: Number(tile.dataset.favIndex) + (before ? 0 : 1),
-      line: { left: Math.round((before ? r.left : r.right) - 1), top: Math.round(r.top + 6), height: Math.round(r.height - 12) },
-    };
-  };
-
-  const move = (ev: PointerEvent) => {
-    if (!dragging) {
-      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < THRESHOLD) return;
-      dragging = true;
-      closePopovers();
-      document.documentElement.classList.add('dragging');
-    }
-    const ct = cornerTargetAt(ev.clientX, ev.clientY, 'link');
-    if (ct !== undefined) {
-      cornerHover(ct);
-      cornerLoc = ct?.loc ?? null;
-      index = null;
-      setDragState({ id, line: null });
-      return;
-    }
-    cornerHoverEnd();
-    cornerLoc = null;
-    const t = tile.id ? target(ev.clientX, ev.clientY) : null;
-    index = t?.index ?? null;
-    setDragState({ id, line: t?.line ?? null });
-  };
-  const finish = (commit: boolean) => {
-    window.removeEventListener('pointermove', move, true);
-    window.removeEventListener('pointerup', up, true);
-    window.removeEventListener('pointercancel', cancel, true);
-    document.removeEventListener('keydown', key, true);
-    document.documentElement.classList.remove('dragging');
-    setDragState(null);
-    cornerHoverEnd();
-    if (commit && dragging && cornerLoc) addCornerLink(tile.title, tile.url, cornerLoc, 'icon');
-    else if (commit && dragging && index !== null && tile.id) moveFav(tile.id, index);
-  };
-  const up = () => {
-    if (dragging) {
-      // ドラッグ後のクリック（リンクを開く）を無効にする
-      const stop = (ev: Event) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-      };
-      window.addEventListener('click', stop, { capture: true, once: true });
-      window.setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
-    }
-    finish(true);
-  };
-  const cancel = () => finish(false);
-  const key = (ev: KeyboardEvent) => {
-    if (ev.key === 'Escape' && dragging) {
-      ev.preventDefault();
-      ev.stopImmediatePropagation();
-      finish(false);
-    }
-  };
-  window.addEventListener('pointermove', move, true);
-  window.addEventListener('pointerup', up, true);
-  window.addEventListener('pointercancel', cancel, true);
-  document.addEventListener('keydown', key, true);
+  closePopovers();
+  startInternalDrag(
+    e,
+    {
+      over(x, y) {
+        const eff = linkOver(x, y, scope);
+        if (eff !== undefined) {
+          mode = 'link';
+          index = null;
+          favHover(null, tile.id ?? null);
+          return eff;
+        }
+        const t = tile.id ? favTileTarget(x, y) : null;
+        mode = t ? 'own' : null;
+        index = t?.index ?? null;
+        favHover(t?.line ?? null, tile.id ?? null);
+        return t ? 'move' : null;
+      },
+      drop() {
+        if (mode === 'link') linkDrop(link, scope);
+        else if (mode === 'own' && index !== null && tile.id) moveFav(tile.id, index);
+      },
+      leave() {
+        linkLeave(scope);
+        favHover(null, tile.id ?? null);
+      },
+      end() {
+        linkLeave(scope);
+        favHoverEnd();
+      },
+    },
+    [link],
+    { icon: e.currentTarget.querySelector('img.favicon'), title: tile.title || tile.url },
+  );
+  favHover(null, tile.id ?? null);
 }
 
 function Tile(props: { url: string; title: string; kind: 'fav' | 'top'; id?: string; index?: number }) {
@@ -166,16 +123,13 @@ function Tile(props: { url: string; title: string; kind: 'fav' | 'top'; id?: str
   return (
     <a
       class="fav-tile"
-      classList={{ 'ctx-target': targeted(), 'drag-source': !!props.id && dragState()?.id === props.id }}
+      classList={{ 'ctx-target': targeted(), 'drag-source': !!props.id && favDrag()?.id === props.id }}
       href={props.url}
       title={`${props.title}\n${props.url}`}
-      draggable={false}
       data-fav-index={props.index}
       onClick={(e) => handleLinkClick(e, props.url)}
       onAuxClick={(e) => handleLinkAuxClick(e, props.url)}
-      onPointerDown={(e) => {
-        startTileDrag(e, { id: props.id, title: props.title, url: props.url });
-      }}
+      onDragStart={(e) => startTileDrag(e, { id: props.id, title: props.title, url: props.url })}
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -257,7 +211,7 @@ function Logo() {
 
 export function NtpMain() {
   // ドラッグ中の線（不透明の単色。ClearType の条件の例外として許される線）
-  onCleanup(() => setDragState(null));
+  onCleanup(() => setFavDrag(null));
   return (
     <Show when={ntpState.search.show || ntpState.fav.show || ntpState.logo.show}>
       <main class="ntp-main" classList={{ top: ntpState.search.position === 'top' }}>
@@ -270,7 +224,7 @@ export function NtpMain() {
         <Show when={ntpState.fav.show}>
           <Favorites />
         </Show>
-        <Show when={dragState()?.line}>
+        <Show when={favDrag()?.line}>
           {(l) => <div class="drop-line" style={{ left: `${l().left}px`, top: `${l().top}px`, width: '2px', height: `${l().height}px` }} />}
         </Show>
       </main>

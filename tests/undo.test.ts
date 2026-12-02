@@ -1,7 +1,7 @@
 // 元に戻す / やり直すの計画のテスト（`bun run test`）
 import assert from 'node:assert/strict';
 import { rangeMoveCalls, simulateMove } from '../src/lib/ops.ts';
-import { planReplay, type BmOp, type ReplayStep } from '../src/lib/undoPlan.ts';
+import { planReplay, remapKeys, remapLayout, remapOps, type BmOp, type ReplayStep } from '../src/lib/undoPlan.ts';
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -152,6 +152,48 @@ test('移動と名前の変更が混ざった履歴', () => {
   assert.equal(u.steps[0].kind, 'rename');
   execute(t, u.steps);
   assert.deepEqual(t, BASE);
+});
+
+test('作成を元に戻す（削除）→ やり直す（作り直し）', () => {
+  const t = clone(BASE);
+  t.g.splice(1, 0, 'n');
+  const ops: BmOp[] = [{ kind: 'create', id: 'n', parentId: 'g', index: 1, title: 'N', url: 'https://n.example/' }];
+  const u = planReplay(ops, 'undo', t, {});
+  assert.ok(u.ok);
+  assert.deepEqual(u.steps, [{ kind: 'remove', id: 'n' }]);
+  assert.deepEqual(u.children.g, BASE.g);
+  t.g = t.g.filter((x) => x !== 'n');
+  const r = planReplay(ops, 'redo', t, {});
+  assert.ok(r.ok);
+  assert.deepEqual(r.steps, [{ kind: 'create', id: 'n', parentId: 'g', index: 1, title: 'N', url: 'https://n.example/' }]);
+  assert.deepEqual(r.children.g, ['x', 'n', 'y', 'z']);
+});
+
+test('作成した項目の位置が変わっていたら元に戻さない', () => {
+  const t = clone(BASE);
+  t.g.splice(1, 0, 'n');
+  const ops: BmOp[] = [{ kind: 'create', id: 'n', parentId: 'g', index: 1, title: 'N', url: 'https://n.example/' }];
+  chromeMove(t, 'n', { index: 0 });
+  assert.equal(planReplay(ops, 'undo', t, {}).ok, false);
+});
+
+test('作り直した項目の ID を、操作・レイアウト・キーで付け替える', () => {
+  const map = { n: 'n2' };
+  const ops: BmOp[] = [
+    { kind: 'create', id: 'n', parentId: 'g', index: 1, title: 'N', url: 'u' },
+    { kind: 'rename', id: 'n', from: 'N', to: 'M' },
+    { kind: 'rename', id: 'x', from: 'X', to: 'Y' },
+  ];
+  assert.deepEqual(
+    remapOps(ops, map).map((o) => o.id),
+    ['n2', 'n2', 'x'],
+  );
+  assert.deepEqual(remapLayout({ width: 300, breaks: [{ anchor: 'n', mode: 'grid' }], snapshot: ['x', 'n'] }, map), {
+    width: 300,
+    breaks: [{ anchor: 'n2', mode: 'grid' }],
+    snapshot: ['x', 'n2'],
+  });
+  assert.deepEqual(remapKeys({ n: 1, x: 2 }, map), { n2: 1, x: 2 });
 });
 
 console.log(`\n${passed} tests passed`);

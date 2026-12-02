@@ -1,10 +1,15 @@
-// ドラッグ＆ドロップ（pointer events）。パネル・フライアウト・» メニュー・ブックマークバーの間で動かせる。
-// 5px 以上動いたらドラッグ、それ未満ならクリック。ドラッグ中の状態は ID だけで持つので、
-// ドラッグ元の要素がパネルごと閉じても続けられる。
+// ドラッグ＆ドロップ（HTML5 Drag and Drop、共通部分は dnd.ts）。パネル・フライアウト・» メニュー・ブックマークバーの間で動かせる。
+// URL のある項目はリンクとしてもドラッグされるので、タブバー・アドレスバー・他のアプリへも落とせる。
+// ドラッグ中の状態は ID だけで持つので、ドラッグ元の要素がパネルごと閉じても続けられる。
+// 外からのリンク（や右上のリンク・お気に入りのタイル）をバー・パネルに落としたときの追加もここで扱う。
 import { BAR_ID, bm, OTHER_ID } from './bookmarks';
-import { moveBookmark, moveRange } from './layout';
+import { createBookmarkAt, moveBookmark, moveRange } from './layout';
 import { addCornerLink } from './corner';
 import { cornerHover, cornerHoverEnd, cornerTargetAt, type CornerTarget } from './cornerDrop';
+import { addFav } from './favorites';
+import { favHover, favHoverEnd, favLinkTargetAt } from './favDrop';
+import { startInternalDrag, type DropEffect, type Link } from './dnd';
+import { defaultTitle, normalizeUrl } from './favPure';
 import { t as tr } from '../i18n';
 import { insertIndex } from './ops';
 import {
@@ -21,7 +26,6 @@ import {
   ui,
 } from './ui';
 
-const THRESHOLD = 5;
 const DWELL_MS = 650;
 
 type Line = { left: number; top: number; width: number; height: number };
@@ -33,7 +37,9 @@ type DropTarget =
   /** 落とせないが、重ねたまま待つと開くもの（» ボタン） */
   | { kind: 'hover'; key: string; open: () => void }
   /** 右上のリンク置き場（ブックマークはコピーするだけで移動しない） */
-  | { kind: 'corner'; ct: CornerTarget };
+  | { kind: 'corner'; ct: CornerTarget }
+  /** お気に入り（カスタムのとき。コピーするだけ） */
+  | { kind: 'fav'; index: number };
 
 interface Pending {
   /** つかんだ項目 */
@@ -42,13 +48,9 @@ interface Pending {
   ids: string[];
   fromSelection: boolean;
   folderId: string;
-  startX: number;
-  startY: number;
-  pointerId: number;
 }
 
 let pending: Pending | null = null;
-let dragging = false;
 let target: DropTarget | null = null;
 let dwell: { key: string; timer: number } | null = null;
 
@@ -194,32 +196,22 @@ function clearDwell() {
   dwell = null;
 }
 
-function update(x: number, y: number, dragIds: readonly string[]) {
-  // 右上のリンク置き場：URL のある 1 件のブックマークだけ受け付ける（フォルダや範囲選択は線を出さない）
-  const ct = cornerTargetAt(x, y, 'link');
-  if (ct !== undefined) {
-    const id = dragIds[0];
-    const ok = dragIds.length === 1 && !pending?.fromSelection && !!bm.nodes[id]?.url && !!ct;
-    cornerHover(ok ? ct : null);
-    target = ok ? { kind: 'corner', ct: ct! } : null;
-    setUi('drag', { x, y, line: null, intoFolder: null });
-    clearDwell();
-    return;
-  }
-  cornerHoverEnd();
-  target = computeTarget(x, y, dragIds);
+/** 挿入線・フォルダの強調・重ねて待つと開く処理（t が null なら線を消す） */
+function showTarget(t: DropTarget | null, x: number, y: number, ids: string[], id = ids[0] ?? '') {
   setUi('drag', {
+    id,
+    ids,
     x,
     y,
-    line: target?.kind === 'insert' ? target.line : null,
-    intoFolder: target?.kind === 'into' ? target.folderId : null,
+    line: t?.kind === 'insert' ? t.line : null,
+    intoFolder: t?.kind === 'into' ? t.folderId : null,
   });
   // フォルダや » に重ねたまま待つと開く
-  if (target && target.kind !== 'insert' && target.kind !== 'corner') {
-    const key = target.kind === 'into' ? target.folderId : target.key;
+  if (t && (t.kind === 'into' || t.kind === 'hover')) {
+    const key = t.kind === 'into' ? t.folderId : t.key;
     if (dwell?.key !== key) {
       clearDwell();
-      const open = target.open;
+      const open = t.open;
       dwell = {
         key,
         timer: window.setTimeout(() => {
@@ -230,99 +222,116 @@ function update(x: number, y: number, dragIds: readonly string[]) {
   } else clearDwell();
 }
 
-function onMove(e: PointerEvent) {
-  if (!pending || e.pointerId !== pending.pointerId) return;
-  if (!dragging) {
-    if (Math.hypot(e.clientX - pending.startX, e.clientY - pending.startY) < THRESHOLD) return;
-    dragging = true;
-    cancelHover();
-    closePopovers();
-    window.getSelection()?.removeAllRanges();
-    document.documentElement.classList.add('dragging');
-    setUi('drag', { id: pending.ids[0], ids: pending.ids, x: e.clientX, y: e.clientY, line: null, intoFolder: null });
-  }
-  e.preventDefault();
-  update(e.clientX, e.clientY, pending.ids);
+/** 線・強調を消す（ドラッグの状態 ui.drag は残す） */
+function hideTarget() {
+  clearDwell();
+  if (ui.drag && (ui.drag.line || ui.drag.intoFolder)) setUi('drag', { line: null, intoFolder: null });
 }
 
-function suppressNextClick() {
-  const stop = (ev: Event) => {
-    ev.preventDefault();
-    ev.stopPropagation();
-  };
-  window.addEventListener('click', stop, { capture: true, once: true });
-  window.setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
-}
-
-function onUp(e: PointerEvent) {
-  if (!pending || e.pointerId !== pending.pointerId) return;
+function over(x: number, y: number): DropEffect | null {
   const p = pending;
-  const wasDragging = dragging;
-  const t = target;
-  end();
-  if (!wasDragging) {
-    // 選択中の項目を普通にクリック → 選択を解除して、通常どおり開く
-    if (isSelected(p.id)) clearSelection();
-    return;
+  if (!p) return null;
+  // 右上の置き場・お気に入りへは、URL のある 1 件のブックマークだけ（フォルダや範囲選択は線を出さない）
+  const node = bm.nodes[p.id];
+  const single = p.ids.length === 1 && !p.fromSelection && !!node?.url;
+  const ct = cornerTargetAt(x, y, 'link');
+  if (ct !== undefined) {
+    favHoverEnd();
+    cornerHover(single ? ct : null);
+    target = single && ct ? { kind: 'corner', ct } : null;
+    showTarget(null, x, y, p.ids);
+    return target ? 'copy' : null;
   }
-  suppressNextClick();
-  if (t && t.kind !== 'hover') void drop(p, t);
+  cornerHoverEnd();
+  const ft = single ? favLinkTargetAt(x, y) : undefined;
+  if (ft) {
+    favHover(ft.line);
+    target = { kind: 'fav', index: ft.index };
+    showTarget(null, x, y, p.ids);
+    return 'copy';
+  }
+  favHoverEnd();
+  target = computeTarget(x, y, p.ids);
+  showTarget(target, x, y, p.ids);
+  return target && target.kind !== 'hover' ? 'move' : null;
 }
 
-function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && dragging) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    end();
-    // 取り消した後、ボタンを離したときのクリックでリンクが開かないようにする
-    const stop = (ev: Event) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-    };
-    const up = () => window.setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
-    window.addEventListener('click', stop, { capture: true, once: true });
-    window.addEventListener('pointerup', up, { capture: true, once: true });
-  }
+function endVisuals() {
+  cornerHoverEnd();
+  favHoverEnd();
+  clearDwell();
+  if (ui.drag) setUi('drag', null);
 }
 
 function end() {
-  cornerHoverEnd();
   pending = null;
-  dragging = false;
   target = null;
-  clearDwell();
-  document.documentElement.classList.remove('dragging');
-  if (ui.drag) setUi('drag', null);
-  window.removeEventListener('pointermove', onMove, true);
-  window.removeEventListener('pointerup', onUp, true);
-  window.removeEventListener('pointercancel', end, true);
-  document.removeEventListener('keydown', onKey, true);
+  endVisuals();
 }
 
-/** パネル内の項目で pointerdown されたときに呼ぶ */
-export function startItemPointer(e: PointerEvent, id: string, folderId: string) {
-  if (e.button !== 0 || pending) return;
+/** パネル・バーの項目で pointerdown されたとき：選択中の項目を（ドラッグせずに）クリックしたら選択を解除する */
+export function startItemPointer(e: PointerEvent, id: string) {
+  if (e.button !== 0 || !isSelected(id)) return;
+  const done = () => {
+    window.removeEventListener('pointerup', up, true);
+    window.removeEventListener('pointercancel', done, true);
+    window.removeEventListener('dragstart', done, true);
+  };
+  const up = () => {
+    done();
+    // 選択中の項目を普通にクリック → 選択を解除して、通常どおり開く
+    if (isSelected(id)) clearSelection();
+  };
+  window.addEventListener('pointerup', up, true);
+  window.addEventListener('pointercancel', done, true);
+  window.addEventListener('dragstart', done, true);
+}
+
+/** パネル・バーの項目の dragstart */
+export function startItemDrag(e: DragEvent & { currentTarget: Element }, id: string, folderId: string) {
   const sel = ui.selection;
   const fromSelection = !!sel && sel.folderId === folderId && sel.ids.includes(id);
-  pending = {
-    id,
-    ids: fromSelection ? [...sel!.ids] : [id],
-    fromSelection,
-    folderId,
-    startX: e.clientX,
-    startY: e.clientY,
-    pointerId: e.pointerId,
-  };
-  window.addEventListener('pointermove', onMove, true);
-  window.addEventListener('pointerup', onUp, true);
-  window.addEventListener('pointercancel', end, true);
-  document.addEventListener('keydown', onKey, true);
+  const ids = fromSelection ? [...sel!.ids] : [id];
+  cancelHover();
+  closePopovers();
+  const links: Link[] = ids.flatMap((x) => {
+    const n = bm.nodes[x];
+    return n?.url ? [{ url: n.url, title: n.title }] : [];
+  });
+  const node = bm.nodes[id];
+  startInternalDrag(
+    e,
+    {
+      over,
+      drop() {
+        const p = pending;
+        const t = target;
+        endVisuals();
+        if (p && t && t.kind !== 'hover') void drop(p, t);
+      },
+      leave() {
+        cornerHoverEnd();
+        favHoverEnd();
+        hideTarget();
+      },
+      end,
+    },
+    links,
+    { icon: e.currentTarget.querySelector('img.favicon, svg'), title: node?.title || node?.url || '', count: ids.length },
+  );
+  pending = { id, ids, fromSelection, folderId };
+  target = null;
+  setUi('drag', { id, ids, x: e.clientX, y: e.clientY, line: null, intoFolder: null });
 }
 
 async function drop(p: Pending, t: Exclude<DropTarget, { kind: 'hover' }>) {
   const node = bm.nodes[p.id];
   if (t.kind === 'corner') {
     if (node?.url) addCornerLink(node.title, node.url, t.ct.loc, 'icon');
+    return;
+  }
+  if (t.kind === 'fav') {
+    if (node?.url) addFav(node.title, node.url, t.index);
     return;
   }
   const srcFolder = node?.parentId;
@@ -354,4 +363,50 @@ async function drop(p: Pending, t: Exclude<DropTarget, { kind: 'hover' }>) {
   } catch (err) {
     toast(tr('move.failed', { msg: err instanceof Error ? err.message : String(err) }));
   }
+}
+
+// ---- リンク（外から・右上のリンク・お気に入りのタイル）をバー・パネルへ落として追加する ----
+
+let linkTarget: DropTarget | null = null;
+
+/**
+ * リンクのドラッグの dragover。バー・パネルの上なら挿入線を出して 'copy'（落とせない位置なら null）、
+ * バー・パネルの外なら undefined（線は消す）
+ */
+export function linkOverBookmarks(x: number, y: number): DropEffect | null | undefined {
+  const el = document.elementFromPoint(x, y);
+  if (!el?.closest('.bar, .popup')) {
+    linkLeaveBookmarks();
+    return undefined;
+  }
+  linkTarget = computeTarget(x, y, []);
+  showTarget(linkTarget, x, y, [], '');
+  return linkTarget && linkTarget.kind !== 'hover' ? 'copy' : null;
+}
+
+/** バー・パネルの外へ出た / ドラッグが終わった */
+export function linkLeaveBookmarks() {
+  linkTarget = null;
+  clearDwell();
+  if (ui.drag && !pending) setUi('drag', null);
+}
+
+/** 最後の linkOverBookmarks の位置にブックマークを作る（元に戻せる） */
+export function linkDropOnBookmarks(link: Link) {
+  const t = linkTarget;
+  linkLeaveBookmarks();
+  if (!t || (t.kind !== 'insert' && t.kind !== 'into')) return;
+  const url = normalizeUrl(link.url);
+  if (!url) {
+    toast(tr('drop.notLink'));
+    return;
+  }
+  createBookmarkAt({
+    folderId: t.folderId,
+    children: [...(bm.nodes[t.folderId]?.children ?? [])],
+    index: t.kind === 'insert' ? t.index : undefined,
+    blockAnchor: t.kind === 'insert' ? t.blockAnchor : null,
+    title: link.title.trim() || defaultTitle(url),
+    url,
+  }).catch((err: unknown) => toast(tr('add.failed', { msg: err instanceof Error ? err.message : String(err) })));
 }

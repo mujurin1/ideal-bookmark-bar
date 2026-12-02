@@ -2,7 +2,7 @@
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { t } from '../i18n';
 import { BAR_ID, bm, isFolder, OTHER_ID } from '../lib/bookmarks';
-import { startItemPointer } from '../lib/drag';
+import { startItemDrag, startItemPointer } from '../lib/drag';
 import { closeAllMenus, OVERFLOW_ID, openMenu, rectOf, setUi, ui } from '../lib/ui';
 import { Favicon } from './Favicon';
 import { RenameInput } from './RenameInput';
@@ -40,8 +40,13 @@ function hoverBarMenu(id: string, el: Element) {
 function BarItem(props: { id: string; measure?: boolean; index?: number }) {
   const n = () => bm.nodes[props.id];
   // バー直下の項目はドラッグで並べ替えられる（「その他のブックマーク」は位置固定）
+  const movable = () => !props.measure && props.index !== undefined;
   const onPointerDown = (e: PointerEvent) => {
-    if (!props.measure && props.index !== undefined) startItemPointer(e, props.id, BAR_ID);
+    if (movable()) startItemPointer(e, props.id);
+  };
+  const onDragStart = (e: DragEvent & { currentTarget: Element }) => {
+    if (movable()) startItemDrag(e, props.id, BAR_ID);
+    else e.preventDefault();
   };
   const dragClasses = () => ({
     'drop-into': !props.measure && ui.drag?.intoFolder === props.id,
@@ -75,7 +80,8 @@ function BarItem(props: { id: string; measure?: boolean; index?: number }) {
               classList={dragClasses()}
               href={node().url}
               title={props.measure ? undefined : linkTooltip(node())}
-              draggable={false}
+              draggable={movable() ? undefined : false}
+              onDragStart={onDragStart}
               tabIndex={props.measure ? -1 : undefined}
               onClick={(e) => {
                 closeAllMenus();
@@ -99,6 +105,8 @@ function BarItem(props: { id: string; measure?: boolean; index?: number }) {
             class="bar-item bar-folder"
             classList={{ open: !props.measure && ui.menus[0]?.id === props.id, ...dragClasses() }}
             tabIndex={props.measure ? -1 : undefined}
+            draggable={movable()}
+            onDragStart={onDragStart}
             onClick={(e) => toggleBarMenu(props.id, e.currentTarget)}
             onPointerDown={onPointerDown}
             onPointerEnter={(e) => hoverBarMenu(props.id, e.currentTarget)}

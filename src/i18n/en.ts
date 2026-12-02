@@ -33,6 +33,8 @@ export const en = {
   'panel.resize': 'Drag to resize (double-click to reset)',
   'link.bookmarklet': "Bookmarklets can't run on the New Tab page",
   'move.failed': "Couldn't move: {msg}",
+  'add.failed': "Couldn't add: {msg}",
+  'drop.notLink': 'Not a link',
   'rename.failed': "Couldn't rename: {msg}",
 
   // ---- colors ----
@@ -111,6 +113,7 @@ export const en = {
   'label.width': 'Panel width',
   'label.bgColor': 'Background color',
   'label.rename': 'Rename',
+  'label.bookmarkAdd': 'Add bookmark',
   'label.favAdd': 'Add shortcut',
   'label.favEdit': 'Edit shortcut',
   'label.favRemove': 'Remove shortcut',
@@ -291,8 +294,6 @@ export const en = {
   'help.undo': 'Undo / redo moves, renames, display changes and more ({mod}+Shift+Z also redoes)',
   'help.rangeSel.key': 'Right-drag',
   'help.rangeSel': 'Select several items in a panel. Drag the selection to move it all, or right-click it for actions on the whole selection',
-  'help.group.key': 'Right-click a group',
-  'help.group': 'Group settings (display, columns, heading). Right-click the empty space or the heading',
   'help.dwell.key': 'Hover while dragging',
   'help.dwell': 'Hold over a folder to open it and drop inside',
   'help.esc.key': 'Esc',
@@ -301,8 +302,10 @@ export const en = {
   'help.resize': 'Drag to change the width, double-click to reset it',
   'help.search.key': 'Alt+Enter / {mod}+Enter',
   'help.search': 'Search in a new tab',
-  'help.newTab.key': 'Middle-click / {mod}+click',
-  'help.newTab': 'Open a link in a new tab',
+  'help.dragOut.key': 'Drag a link out',
+  'help.dragOut': 'Drop bookmarks, top-right links and shortcuts on the tab bar to open them, or on the address bar, another window or another app to pass the URL along',
+  'help.dropIn.key': 'Drop a link in',
+  'help.dropIn': 'Drop a link from outside (the address bar icon, a link on a page) on the bar or a panel to add a bookmark there. Also works for the top-right links and for custom shortcuts',
 };
 
 export type MessageKey = keyof typeof en;

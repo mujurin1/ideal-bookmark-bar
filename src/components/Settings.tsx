@@ -499,8 +499,8 @@ function DataSettings() {
 
 /** 操作タブ：気づきにくい操作の一覧（種類ごと） */
 const HELP_SECTIONS = [
-  { title: 'help.cat.general', items: ['undo', 'dwell', 'esc', 'newTab'] },
-  { title: 'help.cat.panel', items: ['rangeSel', 'group', 'resize'] },
+  { title: 'help.cat.general', items: ['undo', 'esc', 'dwell', 'dragOut', 'dropIn'] },
+  { title: 'help.cat.panel', items: ['rangeSel', 'resize'] },
   { title: 'help.cat.search', items: ['search'] },
 ] as const;
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';

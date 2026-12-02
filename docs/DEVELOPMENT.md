@@ -114,7 +114,9 @@ src/lib/bookmarks.ts         chrome.bookmarks → Solid store（変更イベン�
 src/lib/layout.ts            レイアウト store と保存
 src/lib/repair.ts            データモデルと修復・ブロック分割（純粋関数）
 src/lib/ops.ts               右クリック操作・ドロップ時の区切りの扱い（純粋関数）
-src/lib/drag.ts              ドラッグ＆ドロップ
+src/lib/dnd.ts               HTML5 ドラッグ＆ドロップの共通部分（ページ内のドラッグの識別・リンクとしてのデータ・setDragImage。dndPure.ts が純粋関数）
+src/lib/drag.ts              バー・パネルの項目のドラッグと、リンクを落としたときのブックマークの作成
+src/lib/linkDrop.ts          リンクを落としたときの振り分け（右上 → バー・パネル → お気に入り）。favDrop.ts がお気に入りのドロップ先の判定
 src/lib/rangeSelect.ts       右ドラッグでの範囲選択
 src/lib/history.ts           元に戻す / やり直す（undoPlan.ts が純粋関数）
 src/lib/background.ts        背景画像（IndexedDB）とテーマ取り込み

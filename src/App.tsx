@@ -6,8 +6,9 @@ import { ContextMenus } from './components/ContextMenus';
 import { DragLayer } from './components/DragLayer';
 import { MenuStack } from './components/Flyout';
 import { Corner } from './components/Corner';
-import { addCornerLink } from './lib/corner';
-import { cornerHover, cornerHoverEnd, cornerTargetAt } from './lib/cornerDrop';
+import { droppedLink, hasLink, internalDragLeave, internalDragOver, internalDrop } from './lib/dnd';
+import { linkDrop, linkLeave, linkOver } from './lib/linkDrop';
+import { favDrag } from './lib/favDrop';
 import { NtpMain } from './components/NtpMain';
 import { GearIcon } from './components/Icons';
 import { Settings } from './components/Settings';
@@ -21,20 +22,6 @@ const isEditable = (t: EventTarget | null) =>
 
 /** 画像らしい URL か（拡張子で判定） */
 const looksLikeImageUrl = (u: string) => /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(new URL(u).pathname);
-
-/** ドロップされたリンク（text/uri-list か text/plain の URL。名前は text/html のリンクの文字があれば使う） */
-function droppedLink(dt: DataTransfer): { url: string; title: string } | null {
-  const uri =
-    dt
-      .getData('text/uri-list')
-      .split(/\r?\n/)
-      .find((l) => l && !l.startsWith('#')) ?? dt.getData('text/plain').trim();
-  if (!uri || /\s/.test(uri)) return null;
-  let title = '';
-  const html = dt.getData('text/html');
-  if (html) title = new DOMParser().parseFromString(html, 'text/html').querySelector('a')?.textContent?.trim() ?? '';
-  return { url: uri, title };
-}
 
 async function setBgFrom(fn: () => Promise<void>) {
   try {
@@ -72,10 +59,16 @@ export function App() {
         const sx = e.clientX;
         const sy = e.clientY;
         const up = (u: PointerEvent) => {
-          window.removeEventListener('pointerup', up, true);
+          done();
           if (Math.hypot(u.clientX - sx, u.clientY - sy) < 5) setUi('cornerOpen', null);
         };
+        // ドラッグが始まると pointerup は来ない（pointercancel になる）
+        const done = () => {
+          window.removeEventListener('pointerup', up, true);
+          window.removeEventListener('pointercancel', done, true);
+        };
         window.addEventListener('pointerup', up, true);
+        window.addEventListener('pointercancel', done, true);
       }
       // 選択外を押したら選択を解除（選択中の項目なら、ドラッグや範囲メニューのために残す）
       if (ui.selection) {
@@ -121,27 +114,21 @@ export function App() {
       }
     };
 
-    // ドラッグ＆ドロップで背景画像
+    // ドラッグ＆ドロップ。ページ内の項目のドラッグ（dnd.ts）→ 外からのリンクの追加（右上・バー・パネル・お気に入り）→ 背景画像の順
     const acceptsDrop = (e: DragEvent) => {
       const types = Array.from(e.dataTransfer?.types ?? []);
       return types.includes('Files') || types.includes('text/uri-list');
     };
-    /** 外部からのリンクのドラッグ（右上の置き場へ追加する） */
-    const hasUrl = (e: DragEvent) => {
-      const types = Array.from(e.dataTransfer?.types ?? []);
-      return !types.includes('Files') && (types.includes('text/uri-list') || types.includes('text/plain'));
-    };
     const onDragOver = (e: DragEvent) => {
-      // 右上の置き場の上では、背景の設定よりリンクの追加を優先する
-      const ct = hasUrl(e) ? cornerTargetAt(e.clientX, e.clientY, 'link') : undefined;
-      if (ct !== undefined) {
+      if (internalDragOver(e)) return;
+      // リンクを追加できる場所の上では、背景の設定よりリンクの追加を優先する
+      const eff = hasLink(e) ? linkOver(e.clientX, e.clientY, { corner: true, fav: true }) : undefined;
+      if (eff !== undefined) {
         e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = ct ? 'copy' : 'none';
-        cornerHover(ct);
+        if (e.dataTransfer) e.dataTransfer.dropEffect = eff ?? 'none';
         if (ui.dragOver) setUi('dragOver', false);
         return;
       }
-      cornerHoverEnd();
       if (!acceptsDrop(e)) return;
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
@@ -150,17 +137,27 @@ export function App() {
     const onDragLeave = (e: DragEvent) => {
       if (!e.relatedTarget) {
         setUi('dragOver', false);
-        cornerHoverEnd();
+        if (!internalDragLeave()) linkLeave();
       }
     };
-    const onDrop = (e: DragEvent) => {
+    // 外からのドラッグを Esc で取り消したときなど、dragleave が来なかった場合の後片付け
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.buttons !== 0 || !(ui.dragOver || ui.drag || ui.cornerLine || favDrag())) return;
       setUi('dragOver', false);
-      const ct = hasUrl(e) ? cornerTargetAt(e.clientX, e.clientY, 'link') : undefined;
-      cornerHoverEnd();
-      if (ct !== undefined) {
+      linkLeave();
+    };
+    const onDrop = (e: DragEvent) => {
+      if (internalDrop(e)) return;
+      setUi('dragOver', false);
+      const eff = hasLink(e) ? linkOver(e.clientX, e.clientY, { corner: true, fav: true }) : undefined;
+      if (eff !== undefined) {
         e.preventDefault();
         const link = droppedLink(e.dataTransfer!);
-        if (ct && link) addCornerLink(link.title, link.url, ct.loc, 'icon');
+        if (eff && link) linkDrop(link);
+        else {
+          linkLeave();
+          if (eff) toast(t('drop.notLink'));
+        }
         return;
       }
       if (!acceptsDrop(e)) return;
@@ -185,6 +182,7 @@ export function App() {
     document.addEventListener('dragover', onDragOver);
     document.addEventListener('dragleave', onDragLeave);
     document.addEventListener('drop', onDrop);
+    window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('resize', onResize);
     onCleanup(() => {
       document.removeEventListener('pointerdown', onPointerDown, true);
@@ -193,6 +191,7 @@ export function App() {
       document.removeEventListener('dragover', onDragOver);
       document.removeEventListener('dragleave', onDragLeave);
       document.removeEventListener('drop', onDrop);
+      window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
     });
   });

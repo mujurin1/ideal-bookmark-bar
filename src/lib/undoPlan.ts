@@ -1,14 +1,19 @@
 // 元に戻す / やり直すときの、ブックマーク操作の確認と逆操作の計画（純粋関数）
+import type { FolderLayout } from './repair';
 
 /** 記録するブックマークの操作。index は Chrome で確定した位置（その操作の直前 / 直後） */
 export type BmOp =
   | { kind: 'move'; id: string; from: { parentId: string; index: number }; to: { parentId: string; index: number } }
-  | { kind: 'rename'; id: string; from: string; to: string };
+  | { kind: 'rename'; id: string; from: string; to: string }
+  /** 作成（外からのリンクのドロップ）。元に戻すと削除、やり直すと作り直す（ID は変わる） */
+  | { kind: 'create'; id: string; parentId: string; index: number; title: string; url: string };
 
 /** 実行する手順（move の index は chrome.bookmarks.move にそのまま渡す値） */
 export type ReplayStep =
   | { kind: 'move'; id: string; parentId: string; index: number }
-  | { kind: 'rename'; id: string; title: string };
+  | { kind: 'rename'; id: string; title: string }
+  | { kind: 'remove'; id: string }
+  | { kind: 'create'; id: string; parentId: string; index: number; title: string; url: string };
 
 export type ReplayPlan =
   | {
@@ -26,7 +31,7 @@ export function involvedParents(ops: readonly BmOp[]): string[] {
     if (op.kind === 'move') {
       s.add(op.from.parentId);
       s.add(op.to.parentId);
-    }
+    } else if (op.kind === 'create') s.add(op.parentId);
   }
   return [...s];
 }
@@ -61,6 +66,20 @@ export function planReplay(
       steps.push({ kind: 'rename', id: op.id, title: next });
       continue;
     }
+    if (op.kind === 'create') {
+      const arr = state[op.parentId];
+      if (!arr) return { ok: false, reason: `folder not found: ${op.parentId}` };
+      if (dir === 'undo') {
+        if (arr[op.index] !== op.id) return { ok: false, reason: `position changed: ${op.id}` };
+        arr.splice(op.index, 1);
+        steps.push({ kind: 'remove', id: op.id });
+      } else {
+        if (op.index > arr.length) return { ok: false, reason: `index out of range: ${op.id}` };
+        arr.splice(op.index, 0, op.id);
+        steps.push({ kind: 'create', id: op.id, parentId: op.parentId, index: op.index, title: op.title, url: op.url });
+      }
+      continue;
+    }
     const cur = dir === 'undo' ? op.to : op.from;
     const target = dir === 'undo' ? op.from : op.to;
     const arr = state[cur.parentId];
@@ -76,3 +95,21 @@ export function planReplay(
   }
   return { ok: true, steps, children: state };
 }
+
+// ---- 作り直したブックマークの ID の付け替え（やり直しで作成をやり直すと ID が変わるため） ----
+
+const re = (map: Readonly<Record<string, string>>, id: string) => map[id] ?? id;
+
+export function remapOps(ops: readonly BmOp[], map: Readonly<Record<string, string>>): BmOp[] {
+  return ops.map((o) => ({ ...o, id: re(map, o.id) }));
+}
+
+export function remapLayout(l: FolderLayout, map: Readonly<Record<string, string>>): FolderLayout {
+  return { ...l, breaks: l.breaks.map((b) => ({ ...b, anchor: re(map, b.anchor) })), snapshot: l.snapshot.map((id) => re(map, id)) };
+}
+
+/** キーが ID のもの（layout のフォルダ ID、decor のブックマーク ID）のキーを付け替える */
+export function remapKeys<T>(rec: Readonly<Record<string, T>>, map: Readonly<Record<string, string>>): Record<string, T> {
+  return Object.fromEntries(Object.entries(rec).map(([k, v]) => [re(map, k), v]));
+}
+

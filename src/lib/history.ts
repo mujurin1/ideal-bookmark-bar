@@ -1,12 +1,12 @@
 // 元に戻す / やり直す（Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y）。履歴は新しいタブを開いている間だけ（メモリ上）。
 // 1 件 = ユーザーの操作 1 回。レイアウト（影響したフォルダの layout と decor）の変更前後と、
-// ブックマークの操作（move / 名前の変更。Chrome で確定した位置）を記録する。
+// ブックマークの操作（move / 名前の変更 / 作成。Chrome で確定した位置）を記録する。
 import { batch } from 'solid-js';
-import { applyLocalOrder, refreshBookmarks } from './bookmarks';
+import { applyLocalOrder, bm, refreshBookmarks } from './bookmarks';
 import type { Decor, FolderLayout } from './repair';
 import { clearSelection, toast } from './ui';
 import { t, type MessageKey } from '../i18n';
-import { involvedParents, planReplay, renamedIds, type BmOp } from './undoPlan';
+import { involvedParents, planReplay, remapKeys, remapLayout, remapOps, renamedIds, type BmOp } from './undoPlan';
 
 export type { BmOp } from './undoPlan';
 
@@ -196,6 +196,19 @@ async function run(dir: 'undo' | 'redo') {
   }
 }
 
+/** 作り直したブックマークの ID を、履歴全体で付け替える */
+function remapHistory(map: Record<string, string>) {
+  const remapChange = (c: Change<FolderLayout>): Change<FolderLayout> => ({
+    before: c.before && remapLayout(c.before, map),
+    after: c.after && remapLayout(c.after, map),
+  });
+  for (const e of [...undoStack, ...redoStack]) {
+    e.ops = remapOps(e.ops, map);
+    e.layouts = Object.fromEntries(Object.entries(remapKeys(e.layouts, map)).map(([f, c]) => [f, remapChange(c)]));
+    e.decors = remapKeys(e.decors, map);
+  }
+}
+
 async function replay(e: Entry, dir: 'undo' | 'redo'): Promise<boolean> {
   const a = access!;
   const pick = <T,>(c: Change<T>) => (dir === 'undo' ? c.before : c.after);
@@ -237,16 +250,33 @@ async function replay(e: Entry, dir: 'undo' | 'redo'): Promise<boolean> {
       for (const [k, c] of Object.entries(e.extras)) extras[k]?.apply(pick(c));
       if (plan?.ok) {
         const moved = new Set(plan.steps.filter((s) => s.kind === 'move').map((s) => s.id));
-        for (const [p, ch] of Object.entries(plan.children)) {
+        for (const [p, all] of Object.entries(plan.children)) {
+          const ch = all.filter((id) => bm.nodes[id]); // 作り直す項目（まだ無い ID）は作成後の通知で入る
           applyLocalOrder(p, ch);
           for (const id of ch) if (moved.has(id)) applyLocalOrder(p, ch, id);
         }
       }
     });
     if (plan?.ok) {
+      const idMap: Record<string, string> = {};
       for (const s of plan.steps) {
-        if (s.kind === 'move') await chrome.bookmarks.move(s.id, { parentId: s.parentId, index: s.index });
-        else await chrome.bookmarks.update(s.id, { title: s.title });
+        const id = idMap[s.id] ?? s.id;
+        if (s.kind === 'move') await chrome.bookmarks.move(id, { parentId: s.parentId, index: s.index });
+        else if (s.kind === 'rename') await chrome.bookmarks.update(id, { title: s.title });
+        else if (s.kind === 'remove') await chrome.bookmarks.remove(id);
+        else {
+          const n = await chrome.bookmarks.create({ parentId: s.parentId, index: s.index, title: s.title, url: s.url });
+          if (n.id !== s.id) idMap[s.id] = n.id;
+        }
+      }
+      if (Object.keys(idMap).length) {
+        // 作り直した項目の ID で、履歴とこの記録のレイアウトを付け替えて反映し直す
+        remapHistory(idMap);
+        const ls: Record<string, FolderLayout | null> = {};
+        for (const [f, c] of Object.entries(e.layouts)) ls[f] = pick(c);
+        const ds: Record<string, Decor | null> = {};
+        for (const [id, c] of Object.entries(e.decors)) ds[id] = pick(c);
+        a.apply(ls, ds);
       }
     }
     return true;

@@ -5,7 +5,7 @@ import { BCP, DIST, shotOptions, type Lang } from './config.ts';
 import { ALL_URLS } from './demoData.ts';
 
 export async function launch(profile: string, lang: Lang): Promise<BrowserContext> {
-  return chromium.launchPersistentContext(profile, {
+  const ctx = await chromium.launchPersistentContext(profile, {
     headless: true,
     channel: 'chromium',
     locale: BCP[lang],
@@ -13,6 +13,11 @@ export async function launch(profile: string, lang: Lang): Promise<BrowserContex
     deviceScaleFactor: 1,
     args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`, `--lang=${BCP[lang]}`],
   });
+  // ドラッグ中の札は OS のドラッグの絵（setDragImage）なので写らない。ページ内に出させる（DragLayer.tsx）
+  await ctx.addInitScript(() => {
+    (window as { __IBB_IN_PAGE_GHOST__?: boolean }).__IBB_IN_PAGE_GHOST__ = true;
+  });
+  return ctx;
 }
 
 /** ファビコンを出すため、一度ページを開いて Chrome のファビコンのキャッシュに入れる */

@@ -1,7 +1,7 @@
 // レイアウト情報（区切り・幅・強調）の Solid store と chrome.storage.local への保存
 import { batch } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
-import { applyLocalOrder, refreshBookmarks } from './bookmarks';
+import { addLocalNode, applyLocalOrder, refreshBookmarks } from './bookmarks';
 import {
   repairLayout,
   sanitizeDecors,
@@ -303,6 +303,50 @@ export async function moveBookmark(args: {
   } finally {
     locked.delete(args.srcFolder);
     locked.delete(args.dstFolder);
+    commitRecord();
+  }
+}
+
+/**
+ * ブックマークを作る（外からのリンクのドロップ）。index・blockAnchor は移動のドロップと同じ意味で、
+ * 区切りも planDrop と同じ規則で付け替える（作った項目を別フォルダから持ってきたものとして扱う）
+ */
+export async function createBookmarkAt(args: {
+  folderId: string;
+  /** 作る前の子の並び */
+  children: readonly string[];
+  index?: number;
+  blockAnchor?: string | null;
+  title: string;
+  url: string;
+}) {
+  const { folderId } = args;
+  beginRecord('label.bookmarkAdd');
+  locked.add(folderId);
+  try {
+    const n = await chrome.bookmarks.create({ parentId: folderId, index: args.index, title: args.title, url: args.url });
+    const plan = planDrop({
+      x: n.id,
+      src: { children: [n.id], breaks: [] },
+      dst: { children: args.children, breaks: breaksOf(folderId) },
+      index: args.index,
+      blockAnchor: args.blockAnchor,
+    });
+    // 作成の通知（refresh）を待たずに、並びと区切りを同じ batch で反映する
+    batch(() => {
+      addLocalNode({ id: n.id, parentId: folderId, title: n.title, url: n.url });
+      applyLocalOrder(folderId, plan.dstChildren!, n.id);
+      commitBreaks(folderId, plan.dstBreaks!, plan.dstChildren!);
+    });
+    const pos = await positionOf(n.id);
+    addOps({ kind: 'create', id: n.id, parentId: pos.parentId, index: pos.index, title: n.title, url: n.url ?? args.url });
+    commitBreaks(folderId, plan.dstBreaks!, (await chrome.bookmarks.getChildren(folderId)).map((c) => c.id));
+  } catch (e) {
+    abortRecord();
+    refreshBookmarks();
+    throw e;
+  } finally {
+    locked.delete(folderId);
     commitRecord();
   }
 }
