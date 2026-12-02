@@ -300,6 +300,8 @@ export const en = {
   'help.esc': 'Cancel a drag or selection',
   'help.resize.key': 'Right edge of a panel',
   'help.resize': 'Drag to change the width, double-click to reset it',
+  'help.searchWindow.key': 'Shift+Enter',
+  'help.searchWindow': 'Search in a new window',
   'help.search.key': 'Alt+Enter / {mod}+Enter',
   'help.search': 'Search in a new tab',
   'help.dragOut.key': 'Drag a link out',

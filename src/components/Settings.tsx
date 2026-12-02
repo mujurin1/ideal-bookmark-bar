@@ -501,7 +501,7 @@ function DataSettings() {
 const HELP_SECTIONS = [
   { title: 'help.cat.general', items: ['undo', 'esc', 'dwell', 'dragOut', 'dropIn'] },
   { title: 'help.cat.panel', items: ['rangeSel', 'resize'] },
-  { title: 'help.cat.search', items: ['search'] },
+  { title: 'help.cat.search', items: ['searchWindow', 'search'] },
 ] as const;
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 

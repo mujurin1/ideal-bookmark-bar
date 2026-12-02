@@ -284,6 +284,8 @@ export const ko: Messages = {
   'help.esc': '드래그나 범위 선택을 취소',
   'help.resize.key': '패널의 오른쪽 가장자리',
   'help.resize': '드래그로 너비 변경, 더블클릭으로 원래대로',
+  'help.searchWindow.key': 'Shift+Enter',
+  'help.searchWindow': '새 창에서 검색',
   'help.search.key': 'Alt+Enter / {mod}+Enter',
   'help.search': '검색창에서 새 탭으로 검색',
   'help.dragOut.key': 'Drag a link out',

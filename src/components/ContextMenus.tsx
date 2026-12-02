@@ -52,7 +52,7 @@ const MENU_MODES = BLOCK_MODES;
 const colorLabel = (c: DecorColor) => t(`color.${c}` as MessageKey);
 
 function openInNewTab(url: string) {
-  if (isSpecialUrl(url) || !isExtension()) openSpecialUrl(url, true);
+  if (isSpecialUrl(url) || !isExtension()) openSpecialUrl(url, 'tab');
   else void chrome.tabs.create({ url, active: false });
 }
 

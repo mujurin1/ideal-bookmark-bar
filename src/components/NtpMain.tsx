@@ -5,6 +5,7 @@ import { favState, moveFav, visibleTopSites, type FavItem } from '../lib/favorit
 import { doodleCache } from '../lib/doodle';
 import { fitSize, GOOGLE_LOGO } from '../lib/doodlePure';
 import { ntpState } from '../lib/ntp';
+import type { OpenTarget } from '../lib/chromeApi';
 import { startInternalDrag } from '../lib/dnd';
 import { favDrag, favHover, favHoverEnd, favTileTarget, setFavDrag } from '../lib/favDrop';
 import { linkDrop, linkLeave, linkOver } from '../lib/linkDrop';
@@ -14,18 +15,18 @@ import { handleLinkAuxClick, handleLinkClick } from './linkHandlers';
 
 
 /** Chrome の既定の検索エンジンで検索する（dev のモックでは Google を開く） */
-function search(text: string, newTab: boolean) {
+function search(text: string, target: OpenTarget) {
   const q = text.trim();
   if (!q) return;
   if (typeof chrome !== 'undefined' && chrome.search?.query) {
     chrome.search
-      .query({ text: q, disposition: newTab ? 'NEW_TAB' : 'CURRENT_TAB' })
+      .query({ text: q, disposition: target === 'window' ? 'NEW_WINDOW' : target === 'tab' ? 'NEW_TAB' : 'CURRENT_TAB' })
       .catch((err: unknown) => toast(t('search.failed', { msg: err instanceof Error ? err.message : String(err) })));
     return;
   }
   if (import.meta.env.DEV) {
     const url = `https://www.google.com/search?q=${encodeURIComponent(q)}`;
-    window.open(url, newTab ? '_blank' : '_self');
+    window.open(url, target === 'current' ? '_self' : '_blank');
     return;
   }
   // 権限 "search" が有効になっていない（拡張の再読み込み前など）
@@ -40,7 +41,7 @@ function SearchBox() {
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
-        search(input.value, false);
+        search(input.value, 'current');
       }}
     >
       <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -57,10 +58,14 @@ function SearchBox() {
         autocomplete="off"
         spellcheck={false}
         onKeyDown={(e) => {
-          // Alt+Enter / Ctrl+Enter は新しいタブ
-          if (e.key === 'Enter' && (e.altKey || e.ctrlKey || e.metaKey)) {
+          // Shift+Enter は新しいウィンドウ、Alt+Enter / Ctrl+Enter は新しいタブ（アドレスバーと同じ）
+          if (e.key !== 'Enter' || e.isComposing) return;
+          if (e.shiftKey) {
             e.preventDefault();
-            search(input.value, true);
+            search(input.value, 'window');
+          } else if (e.altKey || e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            search(input.value, 'tab');
           }
         }}
       />

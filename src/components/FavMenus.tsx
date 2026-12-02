@@ -21,7 +21,7 @@ import type { MessageKey } from '../i18n';
 import { Floating } from './Floating';
 
 function openInNewTab(url: string) {
-  if (isSpecialUrl(url) || !isExtension()) openSpecialUrl(url, true);
+  if (isSpecialUrl(url) || !isExtension()) openSpecialUrl(url, 'tab');
   else void chrome.tabs.create({ url, active: false });
 }
 

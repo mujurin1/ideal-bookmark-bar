@@ -285,6 +285,8 @@ export const ja: Messages = {
   'help.esc': 'ドラッグや範囲選択を取り消す',
   'help.resize.key': 'パネルの右端',
   'help.resize': 'ドラッグで幅を変更、ダブルクリックで元に戻す',
+  'help.searchWindow.key': 'Shift+Enter',
+  'help.searchWindow': '新しいウィンドウで検索',
   'help.search.key': 'Alt+Enter / {mod}+Enter',
   'help.search': '新しいタブで検索',
   'help.dragOut.key': 'リンクを外へドラッグ',

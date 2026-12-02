@@ -44,13 +44,21 @@ const SPECIAL = /^(chrome|chrome-extension|chrome-untrusted|edge|about|file|view
 export const isSpecialUrl = (url: string) => SPECIAL.test(url);
 export const isBookmarklet = (url: string) => /^javascript:/i.test(url);
 
-/** 特殊 URL を tabs API で開く（tabs 権限は不要） */
-export function openSpecialUrl(url: string, newTab: boolean) {
+/** 開く場所：今のタブ / 新しいタブ（裏で） / 新しいウィンドウ */
+export type OpenTarget = 'current' | 'tab' | 'window';
+
+/** クリックの修飾キーから開く場所を決める（Chrome と同じく Shift は新しいウィンドウ、Ctrl / ⌘ は新しいタブ） */
+export const clickTarget = (e: MouseEvent | KeyboardEvent): OpenTarget =>
+  e.shiftKey ? 'window' : e.ctrlKey || e.metaKey ? 'tab' : 'current';
+
+/** 特殊 URL を tabs / windows API で開く（どちらも権限は不要） */
+export function openSpecialUrl(url: string, target: OpenTarget) {
   if (!isExtension()) {
-    window.open(url, newTab ? '_blank' : '_self');
+    window.open(url, target === 'current' ? '_self' : '_blank');
     return;
   }
-  if (newTab) void chrome.tabs.create({ url, active: false });
+  if (target === 'window') void chrome.windows.create({ url });
+  else if (target === 'tab') void chrome.tabs.create({ url, active: false });
   else void chrome.tabs.update({ url });
 }
 

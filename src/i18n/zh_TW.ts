@@ -284,6 +284,8 @@ export const zh_TW: Messages = {
   'help.esc': '取消拖曳或範圍選取',
   'help.resize.key': '面板右邊緣',
   'help.resize': '拖曳可調整寬度，按兩下可還原',
+  'help.searchWindow.key': 'Shift+Enter',
+  'help.searchWindow': '在新視窗中搜尋',
   'help.search.key': 'Alt+Enter / {mod}+Enter',
   'help.search': '在搜尋框中，於新分頁搜尋',
   'help.dragOut.key': 'Drag a link out',
