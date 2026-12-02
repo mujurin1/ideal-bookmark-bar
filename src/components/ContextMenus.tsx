@@ -1,9 +1,11 @@
-// 右クリックメニュー（表示の切り替え・背景色・区切り・名前 / URL の変更・削除など）と、ブロックの設定・URL の変更のポップオーバー
+// 右クリックメニュー（表示の切り替え・背景色・区切り・名前 / URL の変更・削除・ページ / フォルダの追加など）と、
+// ブロックの設定・URL の変更・ページの追加のポップオーバー
 import { createSignal, For, Show } from 'solid-js';
 import { t, type MessageKey } from '../i18n';
-import { bm, isFolder } from '../lib/bookmarks';
+import { BAR_ID, bm, isFolder } from '../lib/bookmarks';
 import { openBookmarkManager } from '../lib/chromeApi';
 import {
+  createBookmarkAt,
   DECOR_COLORS,
   layoutState,
   mergeBlockIn,
@@ -16,14 +18,15 @@ import {
   type BlockMode,
   type DecorColor,
 } from '../lib/layout';
-import { blockOf, effectiveColumns, mergeTargets, rangeBlockMode } from '../lib/ops';
+import { addPosition, blockOf, effectiveColumns, mergeTargets, rangeBlockMode } from '../lib/ops';
 import { BLOCK_MODES } from '../lib/repair';
-import { closePopovers, setUi, toast, ui, type CtxMenu } from '../lib/ui';
+import { closePopovers, openMenu, OVERFLOW_ID, rectOf, setUi, toast, ui, type CtxMenu } from '../lib/ui';
 import { modeLabel } from './Block';
 import { Floating } from './Floating';
 import { CornerMenu, FavEditor, FavMenu } from './FavMenus';
 import { addOps, record } from '../lib/history';
-import { normalizeUrl } from '../lib/favPure';
+import { bookmarkUrl, newPageInput } from '../lib/favPure';
+import { barOverflowIds } from './BookmarkBar';
 
 export function ContextMenus() {
   return (
@@ -48,6 +51,9 @@ export function ContextMenus() {
       <Show when={ui.urlEditor} keyed>
         {(u) => <UrlEditor x={u.x} y={u.y} id={u.id} />}
       </Show>
+      <Show when={ui.pageEditor} keyed>
+        {(p) => <PageEditor x={p.x} y={p.y} folderId={p.folderId} after={p.after} />}
+      </Show>
     </>
   );
 }
@@ -62,6 +68,63 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function deleteItems(folderId: string, ids: readonly string[]) {
   closePopovers();
   removeBookmarks(folderId, ids).catch((e: unknown) => toast(t('delete.failed', { msg: errMsg(e) })));
+}
+
+/** 最上位のフォルダ（バー・その他のブックマークなど）の親 */
+const ROOT_ID = '0';
+
+const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+/**
+ * 作った項目を見える状態にする。バーの末尾に作って » メニューに入ったら » メニューを開き、
+ * パネルの中ならスクロールして見せる
+ */
+async function reveal(id: string, folderId: string) {
+  await frame();
+  await frame(); // バーの入りきる個数の計算（requestAnimationFrame）を待つ
+  if (folderId === BAR_ID && barOverflowIds().includes(id) && ui.menus[0]?.id !== OVERFLOW_ID) {
+    const chevron = document.querySelector('.bar-chevron');
+    if (chevron) openMenu(0, OVERFLOW_ID, rectOf(chevron));
+    await frame();
+  }
+  document.querySelector(`.popup .item-wrap[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
+}
+
+/**
+ * ページ（url あり）/ フォルダを作る。after を右クリックしたならそのすぐ後ろ（同じブロック）、無ければ folderId の末尾。
+ * 作った ID を返す（失敗したら通知して null）
+ */
+async function addBookmark(target: { folderId: string; after?: string }, title: string, url?: string): Promise<string | null> {
+  const pos = addPosition({
+    folderId: target.folderId,
+    children: bm.nodes[target.folderId]?.children ?? [],
+    after: target.after,
+    rootId: ROOT_ID,
+    fallbackFolderId: BAR_ID,
+  });
+  try {
+    const id = await createBookmarkAt({
+      folderId: pos.folderId,
+      children: [...(bm.nodes[pos.folderId]?.children ?? [])],
+      index: pos.index,
+      blockAnchor: null,
+      title,
+      url,
+      label: url === undefined ? 'label.folderAdd' : 'label.pageAdd',
+    });
+    await reveal(id, pos.folderId);
+    return id;
+  } catch (e) {
+    toast(t('add.failed', { msg: errMsg(e) }));
+    return null;
+  }
+}
+
+/** 「新しいフォルダ」を作り、すぐに名前の変更を始める（Esc でもフォルダはその名前で残る） */
+async function addFolder(target: { folderId: string; after?: string }) {
+  closePopovers();
+  const id = await addBookmark(target, t('bookmark.newFolder'));
+  if (id) setUi('renaming', id);
 }
 
 function ItemMenu(props: { menu: CtxMenu }) {
@@ -89,6 +152,8 @@ function ItemMenu(props: { menu: CtxMenu }) {
     fn();
     closePopovers();
   };
+  /** 追加する位置の基準（余白の右クリックなら無し = 末尾） */
+  const addAfter = () => (m.kind === 'folder' ? undefined : m.id);
 
   return (
     <Floating x={m.x} y={m.y} class="ctx-menu">
@@ -191,6 +256,21 @@ function ItemMenu(props: { menu: CtxMenu }) {
       <Show when={m.kind !== 'folder'}>
         <div class="ctx-sep" />
       </Show>
+      {/* 項目なら後ろ（同じブロック）、余白ならそのフォルダの末尾に作る。範囲メニューには出さない */}
+      <Show when={!range}>
+        <button
+          class="ctx-item"
+          onClick={() => setUi({ ctxMenu: null, pageEditor: { x: m.x, y: m.y, folderId: m.folderId, after: addAfter() } })}
+        >
+          <span class="check" />
+          {t('ctx.addPage')}
+        </button>
+        <button class="ctx-item" onClick={() => void addFolder({ folderId: m.folderId, after: addAfter() })}>
+          <span class="check" />
+          {t('ctx.addFolder')}
+        </button>
+        <div class="ctx-sep" />
+      </Show>
       <button
         class="ctx-item"
         onClick={run(() => openBookmarkManager(!range && m.kind !== 'folder' && isFolder(node()) ? m.id : m.folderId))}
@@ -209,9 +289,8 @@ function UrlEditor(props: { x: number; y: number; id: string }) {
   const [error, setError] = createSignal('');
   const submit = (e: Event) => {
     e.preventDefault();
-    const raw = url().trim();
     // ブックマークレットは空白を含むことがあるので、そのまま使う
-    const next = /^javascript:/i.test(raw) ? raw : normalizeUrl(raw);
+    const next = bookmarkUrl(url());
     if (!next) {
       setError(t('fav.badUrl'));
       return;
@@ -253,6 +332,64 @@ function UrlEditor(props: { x: number; y: number; id: string }) {
           </button>
           <button type="submit" class="primary">
             {t('common.save')}
+          </button>
+        </div>
+      </form>
+    </Floating>
+  );
+}
+
+/** 「ページを追加」のポップオーバー（名前と URL。Enter で作成、Esc で取り消し。名前が空ならホスト名） */
+function PageEditor(props: { x: number; y: number; folderId: string; after?: string }) {
+  const [title, setTitle] = createSignal('');
+  const [url, setUrl] = createSignal('');
+  const [error, setError] = createSignal('');
+  const submit = (e: Event) => {
+    e.preventDefault();
+    const page = newPageInput(title(), url());
+    if (!page) {
+      setError(t('fav.badUrl'));
+      return;
+    }
+    closePopovers();
+    void addBookmark({ folderId: props.folderId, after: props.after }, page.title, page.url);
+  };
+  return (
+    <Floating x={props.x + 8} y={props.y + 8} class="popover url-editor">
+      <form onSubmit={submit}>
+        <div class="pop-title">{t('addPage.title')}</div>
+        <label class="field">
+          <span>{t('fav.name')}</span>
+          <input
+            type="text"
+            placeholder={t('fav.namePlaceholder')}
+            value={title()}
+            ref={(el) => queueMicrotask(() => el.focus())}
+            onInput={(e) => setTitle(e.currentTarget.value)}
+          />
+        </label>
+        <label class="field">
+          <span>{t('fav.url')}</span>
+          <input
+            type="text"
+            placeholder="example.com"
+            value={url()}
+            spellcheck={false}
+            onInput={(e) => {
+              setUrl(e.currentTarget.value);
+              setError('');
+            }}
+          />
+        </label>
+        <Show when={error()}>
+          <p class="error">{error()}</p>
+        </Show>
+        <div class="pop-actions">
+          <button type="button" onClick={closePopovers}>
+            {t('common.cancel')}
+          </button>
+          <button type="submit" class="primary">
+            {t('common.add')}
           </button>
         </div>
       </form>

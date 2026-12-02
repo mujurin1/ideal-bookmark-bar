@@ -309,8 +309,9 @@ export async function moveBookmark(args: {
 }
 
 /**
- * ブックマークを作る（外からのリンクのドロップ）。index・blockAnchor は移動のドロップと同じ意味で、
- * 区切りも planDrop と同じ規則で付け替える（作った項目を別フォルダから持ってきたものとして扱う）
+ * ブックマーク / フォルダ（url が無いとき）を作り、作った ID を返す（外からのリンクのドロップ・ページ / フォルダの追加）。
+ * index・blockAnchor は移動のドロップと同じ意味で、区切りも planDrop と同じ規則で付け替える
+ * （作った項目を別フォルダから持ってきたものとして扱う）
  */
 export async function createBookmarkAt(args: {
   folderId: string;
@@ -319,10 +320,13 @@ export async function createBookmarkAt(args: {
   index?: number;
   blockAnchor?: string | null;
   title: string;
-  url: string;
-}) {
+  /** 無ければフォルダ */
+  url?: string;
+  /** 履歴の表示名（既定はブックマークの追加） */
+  label?: MessageKey;
+}): Promise<string> {
   const { folderId } = args;
-  beginRecord('label.bookmarkAdd');
+  beginRecord(args.label ?? 'label.bookmarkAdd');
   locked.add(folderId);
   try {
     const n = await chrome.bookmarks.create({ parentId: folderId, index: args.index, title: args.title, url: args.url });
@@ -335,13 +339,14 @@ export async function createBookmarkAt(args: {
     });
     // 作成の通知（refresh）を待たずに、並びと区切りを同じ batch で反映する
     batch(() => {
-      addLocalNode({ id: n.id, parentId: folderId, title: n.title, url: n.url });
+      addLocalNode(n.url === undefined ? { id: n.id, parentId: folderId, title: n.title, children: [] } : { id: n.id, parentId: folderId, title: n.title, url: n.url });
       applyLocalOrder(folderId, plan.dstChildren!, n.id);
       commitBreaks(folderId, plan.dstBreaks!, plan.dstChildren!);
     });
     const pos = await positionOf(n.id);
     addOps({ kind: 'create', id: n.id, parentId: pos.parentId, index: pos.index, title: n.title, url: n.url ?? args.url });
     commitBreaks(folderId, plan.dstBreaks!, (await chrome.bookmarks.getChildren(folderId)).map((c) => c.id));
+    return n.id;
   } catch (e) {
     abortRecord();
     refreshBookmarks();

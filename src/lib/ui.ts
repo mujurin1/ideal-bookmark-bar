@@ -21,7 +21,7 @@ export const OVERFLOW_ID = '__overflow__';
 export interface CtxMenu {
   x: number;
   y: number;
-  /** item = パネル内の項目、bar = バー / » メニューの項目、folder = パネルの余白 */
+  /** item = パネル内の項目、bar = バー / » メニューの項目、folder = パネル / バーの余白（id はそのフォルダ） */
   kind: 'item' | 'bar' | 'folder' | 'fav' | 'top' | 'corner' | 'cornerBlank';
   /** 対象のブックマーク / フォルダ ID */
   id: string;
@@ -105,6 +105,8 @@ interface UiState {
   favEditor: { x: number; y: number; id?: string; target?: 'fav' | 'corner'; loc?: { group: string | null; index: number } } | null;
   /** ブックマークの URL の変更ポップオーバー */
   urlEditor: { x: number; y: number; id: string } | null;
+  /** 「ページを追加」のポップオーバー（folderId に、after の後ろ / after が無ければ末尾に作る） */
+  pageEditor: { x: number; y: number; folderId: string; after?: string } | null;
   /** 開いている右上のグループのパネル */
   cornerOpen: string | null;
   /** その場で名前を変更中の右上の項目 */
@@ -128,6 +130,7 @@ export const [ui, setUi] = createStore<UiState>({
   blockEditor: null,
   favEditor: null,
   urlEditor: null,
+  pageEditor: null,
   cornerOpen: null,
   cornerRenaming: null,
   cornerLine: null,
@@ -171,10 +174,10 @@ export function closeMenusFrom(level: number) {
 export const closeAllMenus = () => closeMenusFrom(0);
 
 export function closePopovers() {
-  setUi({ ctxMenu: null, blockEditor: null, favEditor: null, urlEditor: null });
+  setUi({ ctxMenu: null, blockEditor: null, favEditor: null, urlEditor: null, pageEditor: null });
 }
 
-export const hasPopover = () => !!(ui.ctxMenu || ui.blockEditor || ui.favEditor || ui.urlEditor);
+export const hasPopover = () => !!(ui.ctxMenu || ui.blockEditor || ui.favEditor || ui.urlEditor || ui.pageEditor);
 
 // ---- ホバーでフライアウトを開閉するためのタイマー ----
 let hoverTimer: number | undefined;

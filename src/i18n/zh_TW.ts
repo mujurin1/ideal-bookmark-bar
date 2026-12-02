@@ -33,6 +33,8 @@ export const zh_TW: Messages = {
   'delete.failed': '無法刪除：{msg}',
   'changeUrl.failed': '無法變更網址：{msg}',
   'changeUrl.title': '變更網址',
+  'addPage.title': '新增網頁',
+  'bookmark.newFolder': '新資料夾',
 
   'color.red': '紅色',
   'color.orange': '橘色',
@@ -52,6 +54,8 @@ export const zh_TW: Messages = {
   'ctx.rename': '重新命名…',
   'ctx.changeUrl': '變更網址…',
   'ctx.delete': '刪除',
+  'ctx.addPage': '新增網頁…',
+  'ctx.addFolder': '新增資料夾…',
   'ctx.openNewTab': '在新分頁中開啟',
   'ctx.openManager': '在書籤管理員中開啟',
 
@@ -108,6 +112,8 @@ export const zh_TW: Messages = {
   'label.changeUrl': '變更網址',
   'label.delete': '刪除',
   'label.bookmarkAdd': '新增書籤',
+  'label.pageAdd': '新增網頁',
+  'label.folderAdd': '新增資料夾',
   'label.favAdd': '新增捷徑',
   'label.favEdit': '編輯捷徑',
   'label.favRemove': '移除捷徑',

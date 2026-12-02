@@ -543,3 +543,24 @@ export function mergeTargets(children: readonly string[], breaks: readonly Break
     down: i + 1 < segs.length ? modeOf(segs[i + 1].brk) : null,
   };
 }
+
+/**
+ * 「ページを追加」「フォルダを追加」で作る位置（index が undefined なら末尾）。
+ * - 項目（after）を右クリック：その項目のすぐ後ろ。区切りは動かさないので、その項目と同じブロックに入る
+ *   （次のブロックの先頭の手前に入るため）
+ * - 余白を右クリック（after なし）：そのフォルダの末尾
+ * - 最上位のフォルダ（バーの「その他のブックマーク」など。親が root）の後ろには置けないので、fallbackFolderId（バー）の末尾
+ */
+export function addPosition(args: {
+  folderId: string;
+  /** folderId の子の並び */
+  children: readonly string[];
+  after?: string;
+  rootId: string;
+  fallbackFolderId: string;
+}): { folderId: string; index?: number } {
+  if (args.folderId === args.rootId) return { folderId: args.fallbackFolderId };
+  const i = args.after === undefined ? -1 : args.children.indexOf(args.after);
+  if (i < 0 || i + 1 >= args.children.length) return { folderId: args.folderId };
+  return { folderId: args.folderId, index: i + 1 };
+}

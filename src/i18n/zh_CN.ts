@@ -33,6 +33,8 @@ export const zh_CN: Messages = {
   'delete.failed': '无法删除：{msg}',
   'changeUrl.failed': '无法更改网址：{msg}',
   'changeUrl.title': '更改网址',
+  'addPage.title': '添加网页',
+  'bookmark.newFolder': '新建文件夹',
 
   'color.red': '红色',
   'color.orange': '橙色',
@@ -52,6 +54,8 @@ export const zh_CN: Messages = {
   'ctx.rename': '重命名…',
   'ctx.changeUrl': '更改网址…',
   'ctx.delete': '删除',
+  'ctx.addPage': '添加网页…',
+  'ctx.addFolder': '添加文件夹…',
   'ctx.openNewTab': '在新标签页中打开',
   'ctx.openManager': '在书签管理器中打开',
 
@@ -108,6 +112,8 @@ export const zh_CN: Messages = {
   'label.changeUrl': '更改网址',
   'label.delete': '删除',
   'label.bookmarkAdd': '添加书签',
+  'label.pageAdd': '添加网页',
+  'label.folderAdd': '添加文件夹',
   'label.favAdd': '添加快捷方式',
   'label.favEdit': '修改快捷方式',
   'label.favRemove': '移除快捷方式',

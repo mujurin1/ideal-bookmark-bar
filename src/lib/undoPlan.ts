@@ -16,8 +16,8 @@ export type BmOp =
   | { kind: 'move'; id: string; from: { parentId: string; index: number }; to: { parentId: string; index: number } }
   | { kind: 'rename'; id: string; from: string; to: string }
   | { kind: 'url'; id: string; from: string; to: string }
-  /** 作成（外からのリンクのドロップ）。元に戻すと削除、やり直すと作り直す（ID は変わる） */
-  | { kind: 'create'; id: string; parentId: string; index: number; title: string; url: string }
+  /** 作成（外からのリンクのドロップ・ページ / フォルダの追加。url が無ければフォルダ）。元に戻すと削除、やり直すと作り直す（ID は変わる） */
+  | { kind: 'create'; id: string; parentId: string; index: number; title: string; url?: string }
   /** 削除（index は削除の直前の位置）。元に戻すと中身ごと作り直し（ID は変わる）、やり直すと削除 */
   | { kind: 'remove'; id: string; parentId: string; index: number; tree: BmTree };
 
@@ -28,7 +28,8 @@ export type ReplayStep =
   | { kind: 'setUrl'; id: string; url: string }
   /** folder = true は chrome.bookmarks.removeTree（中身ごと） */
   | { kind: 'remove'; id: string; folder?: boolean }
-  | { kind: 'create'; id: string; parentId: string; index: number; title: string; url: string }
+  /** url が無ければフォルダ */
+  | { kind: 'create'; id: string; parentId: string; index: number; title: string; url?: string }
   /** 削除した項目を中身ごと作り直す */
   | { kind: 'restore'; parentId: string; index: number; tree: BmTree };
 
@@ -153,7 +154,8 @@ export function planReplay(
       } else {
         if (op.index > arr.length) return { ok: false, reason: `index out of range: ${op.id}` };
         arr.splice(op.index, 0, op.id);
-        steps.push({ kind: 'create', id: op.id, parentId: op.parentId, index: op.index, title: op.title, url: op.url });
+        const { id, parentId, index, title, url } = op;
+        steps.push(url === undefined ? { kind: 'create', id, parentId, index, title } : { kind: 'create', id, parentId, index, title, url });
       }
       continue;
     }

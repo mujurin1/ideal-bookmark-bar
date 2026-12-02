@@ -170,7 +170,15 @@ export function BookmarkBar() {
   const hasOverflow = () => count() < barIds().length;
 
   return (
-    <nav class="bar">
+    <nav
+      class="bar"
+      // 余白（項目以外）の右クリック：バーの末尾にページ / フォルダを追加するメニュー。項目は各自で処理済み
+      onContextMenu={(e) => {
+        if (e.defaultPrevented || (e.target as Element).closest('.bar-slot, .title-input')) return;
+        e.preventDefault();
+        setUi({ ctxMenu: { x: e.clientX, y: e.clientY, kind: 'folder', id: BAR_ID, folderId: BAR_ID }, blockEditor: null });
+      }}
+    >
       <div class="bar-main" ref={main}>
         <For each={barIds().slice(0, count())}>{(id, i) => <BarItem id={id} index={i()} />}</For>
         <Show when={bm.loaded && barIds().length === 0}>

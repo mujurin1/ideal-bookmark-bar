@@ -35,6 +35,7 @@ Turn off **Show bookmarks bar** in Chrome's menu → Bookmarks and lists (`Ctrl+
 | Right-click an item → Rename… | Rename in place (Enter to confirm, Esc to cancel) |
 | Right-click an item → Change URL… | Change a bookmark's URL (Enter to confirm, Esc to cancel) |
 | Right-click an item → Delete | Delete a bookmark or a folder (with its contents). `Ctrl+Z` brings it back, including its layout and colors |
+| Right-click an item → Add page… / Add folder… | Add a bookmark (name and URL) or a folder right after the item, in the same block. Right-click empty space in a menu or on the bar to add at the end. A new folder starts as "New folder" with its name ready to edit |
 | Click a heading | Collapse or expand the block |
 | Hold the right mouse button and drag inside a menu | Select a range. When you release, a menu for the selection appears (change the view of just the range, color it, make it a block, or delete it). The Delete key also deletes the selection. The selection stays after the menu closes, and dragging it moves the whole range. Press Esc or click elsewhere to clear it |
 | Drag an item | Reorder bookmarks. Drop onto a folder to move into it; hover to open it. Bar items can be dragged too. Esc cancels |

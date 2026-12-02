@@ -37,6 +37,8 @@ export const en = {
   'delete.failed': "Couldn't delete: {msg}",
   'changeUrl.failed': "Couldn't change URL: {msg}",
   'changeUrl.title': 'Change URL',
+  'addPage.title': 'Add page',
+  'bookmark.newFolder': 'New folder',
 
   // ---- colors ----
   'color.red': 'Red',
@@ -58,6 +60,8 @@ export const en = {
   'ctx.rename': 'Rename…',
   'ctx.changeUrl': 'Change URL…',
   'ctx.delete': 'Delete',
+  'ctx.addPage': 'Add page…',
+  'ctx.addFolder': 'Add folder…',
   'ctx.openNewTab': 'Open in new tab',
   'ctx.openManager': 'Open in Bookmark Manager',
 
@@ -119,6 +123,8 @@ export const en = {
   'label.changeUrl': 'Change URL',
   'label.delete': 'Delete',
   'label.bookmarkAdd': 'Add bookmark',
+  'label.pageAdd': 'Add page',
+  'label.folderAdd': 'Add folder',
   'label.favAdd': 'Add shortcut',
   'label.favEdit': 'Edit shortcut',
   'label.favRemove': 'Remove shortcut',

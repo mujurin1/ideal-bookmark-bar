@@ -38,6 +38,20 @@ export function defaultTitle(url: string): string {
   }
 }
 
+/** ブックマークの URL の入力を整える。ブックマークレット（javascript:）は空白を含むことがあるので、そのまま使う（不正なら null） */
+export function bookmarkUrl(input: string): string | null {
+  const s = input.trim();
+  if (/^javascript:/i.test(s)) return s.length > 'javascript:'.length ? s : null;
+  return normalizeUrl(s);
+}
+
+/** 「ページを追加」の入力を、作るブックマークの名前と URL にする（不正な URL は null）。名前が空ならホスト名（ブックマークレットは空のまま） */
+export function newPageInput(title: string, url: string): { title: string; url: string } | null {
+  const u = bookmarkUrl(url);
+  if (!u) return null;
+  return { title: title.trim() || (/^javascript:/i.test(u) ? '' : defaultTitle(u)), url: u };
+}
+
 /**
  * id の項目を、移動前の並びで index の位置の前へ移す（index は取り除く前の位置で数える。
  * ブックマークの move と同じ数え方）。並びが変わらなければ同じ配列の内容を返す。

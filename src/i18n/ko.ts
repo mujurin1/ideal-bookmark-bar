@@ -33,6 +33,8 @@ export const ko: Messages = {
   'delete.failed': '삭제할 수 없습니다: {msg}',
   'changeUrl.failed': 'URL을 변경할 수 없습니다: {msg}',
   'changeUrl.title': 'URL 변경',
+  'addPage.title': '페이지 추가',
+  'bookmark.newFolder': '새 폴더',
 
   'color.red': '빨간색',
   'color.orange': '주황색',
@@ -52,6 +54,8 @@ export const ko: Messages = {
   'ctx.rename': '이름 바꾸기…',
   'ctx.changeUrl': 'URL 변경…',
   'ctx.delete': '삭제',
+  'ctx.addPage': '페이지 추가…',
+  'ctx.addFolder': '폴더 추가…',
   'ctx.openNewTab': '새 탭에서 열기',
   'ctx.openManager': '북마크 관리자에서 열기',
 
@@ -108,6 +112,8 @@ export const ko: Messages = {
   'label.changeUrl': 'URL 변경',
   'label.delete': '삭제',
   'label.bookmarkAdd': '북마크 추가',
+  'label.pageAdd': '페이지 추가',
+  'label.folderAdd': '폴더 추가',
   'label.favAdd': '바로가기 추가',
   'label.favEdit': '바로가기 수정',
   'label.favRemove': '바로가기 삭제',

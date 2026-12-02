@@ -106,11 +106,12 @@ function Popup(props: { entry: MenuEntry; level: number }) {
       }}
       onContextMenu={(e) => {
         e.preventDefault();
-        if (!isOverflow())
-          setUi({
-            ctxMenu: { x: e.clientX, y: e.clientY, kind: 'folder', id: id(), folderId: id() },
-            blockEditor: null,
-          });
+        // » メニューの余白はバーの余白と同じ（バーの末尾に追加する）
+        const f = isOverflow() ? BAR_ID : id();
+        setUi({
+          ctxMenu: { x: e.clientX, y: e.clientY, kind: 'folder', id: f, folderId: f },
+          blockEditor: null,
+        });
       }}
     >
       <div class="popup-scroll" style={{ 'max-height': `${pos().maxH}px` }}>

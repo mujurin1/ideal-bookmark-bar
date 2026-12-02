@@ -33,6 +33,8 @@ export const ja: Messages = {
   'delete.failed': '削除できませんでした: {msg}',
   'changeUrl.failed': 'URL を変更できませんでした: {msg}',
   'changeUrl.title': 'URL の変更',
+  'addPage.title': 'ページを追加',
+  'bookmark.newFolder': '新しいフォルダ',
 
   'color.red': '赤',
   'color.orange': 'オレンジ',
@@ -52,6 +54,8 @@ export const ja: Messages = {
   'ctx.rename': '名前を変更…',
   'ctx.changeUrl': 'URL を変更…',
   'ctx.delete': '削除',
+  'ctx.addPage': 'ページを追加…',
+  'ctx.addFolder': 'フォルダを追加…',
   'ctx.openNewTab': '新しいタブで開く',
   'ctx.openManager': 'ブックマーク マネージャーで開く',
 
@@ -108,6 +112,8 @@ export const ja: Messages = {
   'label.changeUrl': 'URL の変更',
   'label.delete': '削除',
   'label.bookmarkAdd': 'ブックマークの追加',
+  'label.pageAdd': 'ページの追加',
+  'label.folderAdd': 'フォルダの追加',
   'label.favAdd': 'お気に入りの追加',
   'label.favEdit': 'お気に入りの編集',
   'label.favRemove': 'お気に入りの削除',
