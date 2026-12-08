@@ -538,10 +538,10 @@ const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 
 const REPO_URL = 'https://github.com/mujurin1/ideal-bookmark-bar';
 
-/** 情報タブ：バージョンと、ソースの公開先（README は日本語なら日本語版） */
+/** 情報タブ：バージョンと、ソースの公開先（README の md を直接開く。日本語なら日本語版） */
 function AboutSettings() {
   const version = isExtension() ? chrome.runtime.getManifest().version : 'dev';
-  const readme = () => (currentLang() === 'ja' ? `${REPO_URL}/blob/main/README.ja.md` : REPO_URL);
+  const readme = () => (`${REPO_URL}/blob/main/${currentLang() === 'ja' ? 'README.ja.md' : 'README.md'}`);
   return (
     <section>
       <div class="sec-head">
