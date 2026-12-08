@@ -62,6 +62,20 @@ export function openSpecialUrl(url: string, target: OpenTarget) {
   else void chrome.tabs.update({ url });
 }
 
+/** シークレット ウィンドウで開けるか（特殊 URL・ブックマークレットはシークレットで開けない） */
+export const canOpenIncognito = (url: string | undefined): url is string =>
+  !!url && !isSpecialUrl(url) && !isBookmarklet(url);
+
+/** シークレット ウィンドウで開く（権限は不要。管理ポリシーでシークレットが禁止されていると失敗する） */
+export async function openIncognito(url: string): Promise<void> {
+  if (!isExtension()) {
+    console.info('[mock] open in incognito:', url);
+    window.open(url, '_blank');
+    return;
+  }
+  await chrome.windows.create({ url, incognito: true });
+}
+
 export function openBookmarkManager(folderId: string) {
   const url = `chrome://bookmarks/?id=${encodeURIComponent(folderId)}`;
   if (!isExtension()) {

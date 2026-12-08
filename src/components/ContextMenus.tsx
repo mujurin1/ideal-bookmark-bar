@@ -3,7 +3,7 @@
 import { createSignal, For, Show } from 'solid-js';
 import { t, type MessageKey } from '../i18n';
 import { BAR_ID, bm, isFolder } from '../lib/bookmarks';
-import { openBookmarkManager } from '../lib/chromeApi';
+import { canOpenIncognito, openBookmarkManager, openIncognito } from '../lib/chromeApi';
 import {
   createBookmarkAt,
   DECOR_COLORS,
@@ -233,6 +233,21 @@ function ItemMenu(props: { menu: CtxMenu }) {
             <div class="ctx-sep" />
           </>
         )}
+      </Show>
+      {/* シークレット ウィンドウで開く：ブックマークだけ。範囲・特殊 URL・ブックマークレットでは押せない */}
+      <Show when={m.kind !== 'folder' && (range || node()?.url !== undefined)}>
+        <button
+          class="ctx-item"
+          disabled={!!range || !canOpenIncognito(node()?.url)}
+          onClick={run(() => {
+            const url = node()?.url;
+            if (canOpenIncognito(url)) openIncognito(url).catch((e: unknown) => toast(t('ctx.incognitoFailed', { msg: errMsg(e) })));
+          })}
+        >
+          <span class="check" />
+          {t('ctx.openIncognito')}
+        </button>
+        <div class="ctx-sep" />
       </Show>
       <Show when={m.kind !== 'folder' && node()}>
         <button class="ctx-item" disabled={!!range} onClick={() => setUi({ ctxMenu: null, renaming: m.id })}>

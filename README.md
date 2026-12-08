@@ -32,6 +32,7 @@ Turn off **Show bookmarks bar** in Chrome's menu → Bookmarks and lists (`Ctrl+
 | Right-click an item → Split here | Start a new block from that item |
 | Right-click an item → Edit block… | Change the heading, view and columns; merge with the block above or below |
 | Right-click an item → a color dot | Background color (7 colors; the crossed dot removes it) |
+| Right-click an item → Open in Incognito window | Open a bookmark in an Incognito window (also on shortcuts) |
 | Right-click an item → Rename… | Rename in place (Enter to confirm, Esc to cancel) |
 | Right-click an item → Change URL… | Change a bookmark's URL (Enter to confirm, Esc to cancel) |
 | Right-click an item → Delete | Delete a bookmark or a folder (with its contents). `Ctrl+Z` brings it back, including its layout and colors |

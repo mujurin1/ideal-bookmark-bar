@@ -57,6 +57,8 @@ export const ja: Messages = {
   'ctx.addPage': 'ページを追加…',
   'ctx.addFolder': 'フォルダを追加…',
   'ctx.openNewTab': '新しいタブで開く',
+  'ctx.openIncognito': 'シークレット ウィンドウで開く',
+  'ctx.incognitoFailed': 'シークレット ウィンドウで開けませんでした: {msg}',
   'ctx.openManager': 'ブックマーク マネージャーで開く',
 
   'group.title': 'ブロックの設定',

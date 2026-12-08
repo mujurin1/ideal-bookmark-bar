@@ -57,6 +57,8 @@ export const zh_CN: Messages = {
   'ctx.addPage': '添加网页…',
   'ctx.addFolder': '添加文件夹…',
   'ctx.openNewTab': '在新标签页中打开',
+  'ctx.openIncognito': '在无痕式窗口中打开',
+  'ctx.incognitoFailed': '无法在无痕式窗口中打开：{msg}',
   'ctx.openManager': '在书签管理器中打开',
 
   'group.title': '区块设置',

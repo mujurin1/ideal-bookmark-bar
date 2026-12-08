@@ -1,9 +1,9 @@
 // お気に入りのタイルの右クリックメニューと、追加 / 編集ポップオーバー
 import { createSignal, Show } from 'solid-js';
 import { t } from '../i18n';
-import { isExtension, isSpecialUrl, openSpecialUrl } from '../lib/chromeApi';
+import { canOpenIncognito, isExtension, isSpecialUrl, openIncognito, openSpecialUrl } from '../lib/chromeApi';
 import { addFav, favState, hideSite, removeFav, updateFav } from '../lib/favorites';
-import { closePopovers, setUi, type CtxMenu } from '../lib/ui';
+import { closePopovers, setUi, toast, type CtxMenu } from '../lib/ui';
 import {
   addCornerGroup,
   addCornerLink,
@@ -65,6 +65,18 @@ export function FavMenu(props: { menu: CtxMenu }) {
       <button class="ctx-item" onClick={run(() => openInNewTab(url))}>
         <span class="check" />
         {t('ctx.openNewTab')}
+      </button>
+      <button
+        class="ctx-item"
+        disabled={!canOpenIncognito(url)}
+        onClick={run(() =>
+          void openIncognito(url).catch((e: unknown) =>
+            toast(t('ctx.incognitoFailed', { msg: e instanceof Error ? e.message : String(e) })),
+          ),
+        )}
+      >
+        <span class="check" />
+        {t('ctx.openIncognito')}
       </button>
     </Floating>
   );

@@ -57,6 +57,8 @@ export const ko: Messages = {
   'ctx.addPage': '페이지 추가…',
   'ctx.addFolder': '폴더 추가…',
   'ctx.openNewTab': '새 탭에서 열기',
+  'ctx.openIncognito': '시크릿 창에서 열기',
+  'ctx.incognitoFailed': '시크릿 창에서 열지 못했습니다: {msg}',
   'ctx.openManager': '북마크 관리자에서 열기',
 
   'group.title': '블록 설정',

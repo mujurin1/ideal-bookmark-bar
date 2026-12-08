@@ -63,6 +63,8 @@ export const en = {
   'ctx.addPage': 'Add page…',
   'ctx.addFolder': 'Add folder…',
   'ctx.openNewTab': 'Open in new tab',
+  'ctx.openIncognito': 'Open in Incognito window',
+  'ctx.incognitoFailed': "Couldn't open in an Incognito window: {msg}",
   'ctx.openManager': 'Open in Bookmark Manager',
 
   // ---- group settings ----
