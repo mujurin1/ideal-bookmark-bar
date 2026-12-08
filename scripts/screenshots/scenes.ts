@@ -100,7 +100,8 @@ export async function rangeDragScene(page: Page, deep: number, file: string) {
  * フォルダは、開いたパネルの右端が右上のパネルの左端より 16px 以上左にあるものを、preferred → 左から順に選ぶ。
  * 返り値は選んだフォルダ名（ログ用。中のブックマーク名は出さない）
  */
-export async function cornerDragScene(page: Page, file: string, preferred?: string): Promise<string | null> {
+/** preferred：先に試すフォルダ名。link：ドラッグするリンクの名前（無い・見つからなければフォルダの先頭のリンク） */
+export async function cornerDragScene(page: Page, file: string, preferred?: string, link?: string): Promise<string | null> {
   const blank = async () => {
     for (let i = 0; i < 4; i++) await page.keyboard.press('Escape');
     await page.mouse.move(1270, 640);
@@ -143,7 +144,9 @@ export async function cornerDragScene(page: Page, file: string, preferred?: stri
   }
 
   // ドラッグを始めて、右上のグループに重ねて待つ（dwell でパネルが開く）
-  const src = (await page.locator('.popup[data-level="0"] .item-wrap:not([data-is-folder])').first().boundingBox())!;
+  const links = page.locator('.popup[data-level="0"] .item-wrap:not([data-is-folder])');
+  const named = link ? links.filter({ hasText: new RegExp(`^${escapeRe(link)}$`) }) : null;
+  const src = (await (named && (await named.count()) ? named.first() : links.first()).boundingBox())!;
   await page.mouse.move(src.x + src.width / 2, src.y + src.height / 2);
   await page.mouse.down();
   await dragMove(page, src.x + src.width / 2 + 12, src.y + src.height / 2 + 4, 4);
