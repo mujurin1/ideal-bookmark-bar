@@ -1,6 +1,6 @@
 // 設定パネル（外観：言語・テーマ・背景画像・文字 / 表示：ロゴ・検索バー・お気に入り / データ：全データの書き出し・読み込み）
 import { createSignal, For, Show } from 'solid-js';
-import { LANG_NAMES, LANGS, langSetting, setLangSetting, t, type LangSetting, type MessageKey } from '../i18n';
+import { currentLang, LANG_NAMES, LANGS, langSetting, setLangSetting, t, type LangSetting, type MessageKey } from '../i18n';
 import {
   BG_POSITIONS,
   BG_REPEATS,
@@ -18,6 +18,7 @@ import {
 import { downloadBackup, importBackupFile } from '../lib/backup';
 import { resetCorner } from '../lib/corner';
 import { handleLinkAuxClick, handleLinkClick } from './linkHandlers';
+import { isExtension } from '../lib/chromeApi';
 import { copyFromTopSites, favState, loadTopSites, unhideAll } from '../lib/favorites';
 import { FONT_PRESETS, FONT_SIZES, fontState, resetFont, updateFont } from '../lib/font';
 import { ntpState, setSettingsTab, SETTINGS_TABS, updateCornerSettings, updateFavSettings, updateLogo, updateSearch, type SettingsTab } from '../lib/ntp';
@@ -43,7 +44,7 @@ const REPEAT_KEYS: Record<BgRepeat, MessageKey> = {
   'repeat-x': 'repeat.x',
   'repeat-y': 'repeat.y',
 };
-const TAB_KEYS: Record<SettingsTab, MessageKey> = { look: 'settings.tab.look', view: 'settings.tab.view', data: 'settings.tab.data', help: 'settings.tab.help' };
+const TAB_KEYS: Record<SettingsTab, MessageKey> = { look: 'settings.tab.look', view: 'settings.tab.view', data: 'settings.tab.data', help: 'settings.tab.help', about: 'settings.tab.about' };
 
 function errMsg(e: unknown): string {
   if (e instanceof DOMException && e.name === 'AbortError') return '';
@@ -91,6 +92,9 @@ export function Settings() {
       </Show>
       <Show when={tab() === 'help'}>
         <HelpSettings />
+      </Show>
+      <Show when={tab() === 'about'}>
+        <AboutSettings />
       </Show>
     </aside>
   );
@@ -531,6 +535,31 @@ const HELP_SECTIONS = [
   { title: 'help.cat.search', items: ['searchWindow', 'search'] },
 ] as const;
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+
+const REPO_URL = 'https://github.com/mujurin1/ideal-bookmark-bar';
+
+/** 情報タブ：バージョンと、ソースの公開先（README は日本語なら日本語版） */
+function AboutSettings() {
+  const version = isExtension() ? chrome.runtime.getManifest().version : 'dev';
+  const readme = () => (currentLang() === 'ja' ? `${REPO_URL}/blob/main/README.ja.md` : REPO_URL);
+  return (
+    <section>
+      <div class="sec-head">
+        <h3>{t('about.appName')}</h3>
+      </div>
+      <p class="about-text">{t('about.version', { v: version })}</p>
+      <div class="sec-head">
+        <h3>{t('about.forkTitle')}</h3>
+      </div>
+      <p class="about-text">{t('about.fork')}</p>
+      <p class="about-text">
+        <a href={readme()} target="_blank" rel="noopener">
+          {t('about.github')} ↗
+        </a>
+      </p>
+    </section>
+  );
+}
 
 function HelpSettings() {
   return (

@@ -2,6 +2,8 @@
 
 English | [日本語](README.ja.md)
 
+> Not happy with this extension? Fork it, or do whatever you like, and have your LLM improve it (MIT License).
+
 A Chrome extension that recreates the bookmarks bar on the New Tab page and lets you lay out folder menus
 as lists, grids and icon rows. Like Chrome's own New Tab page, it can also show today's Google logo, a search box and shortcuts.
 

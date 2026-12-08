@@ -1002,6 +1002,17 @@ button.danger {
   line-height: 1.5;
 }
 
+/* 情報タブ */
+.settings .about-text {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.settings .about-text a {
+  color: var(--edit);
+}
+
 /* 操作タブ */
 .settings .help-list {
   display: grid;
