@@ -69,6 +69,11 @@ function onUp(e: PointerEvent) {
   const to = Math.max(r.start, r.current);
   const first = bm.nodes[p.folderId]?.children?.[from];
   if (!first) return;
+  // 1 件だけなら範囲にせず、普通の右クリックと同じメニュー（少しずれて離しても名前の変更などが押せる）
+  if (from === to) {
+    p.openSingle(e.clientX, e.clientY);
+    return;
+  }
   // 選択はメニューを閉じても残す
   const ids = bm.nodes[p.folderId]!.children!.slice(from, to + 1);
   setUi({

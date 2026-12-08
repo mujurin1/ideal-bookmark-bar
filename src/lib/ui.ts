@@ -67,8 +67,9 @@ export function openSelectionMenu(x: number, y: number, children: readonly strin
   const from = children.indexOf(s.ids[0]);
   const to = children.indexOf(s.ids[s.ids.length - 1]);
   if (from < 0 || to < from) return;
+  // 1 件だけの選択は、普通の右クリックと同じメニュー
   setUi({
-    ctxMenu: { x, y, kind: 'item', id: s.ids[0], folderId: s.folderId, range: { from, to } },
+    ctxMenu: { x, y, kind: 'item', id: s.ids[0], folderId: s.folderId, ...(from === to ? {} : { range: { from, to } }) },
     blockEditor: null,
   });
 }
