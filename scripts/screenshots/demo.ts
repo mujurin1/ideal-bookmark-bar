@@ -193,9 +193,9 @@ export async function shootScenes(ctx: BrowserContext, lang: Lang, bg: Backdrop,
   await settle(page);
   await rangeDragScene(page, 1, join(dir, '3-range-drag.png'));
 
-  // 4. 開発ツールのフォルダのパネルから、右上のグループのパネルへ Docker をドラッグしている途中
+  // 4. 開発ツールのフォルダのパネルから、右上のグループのパネルへ Vercel をドラッグしている途中
   await closeAll();
-  await cornerDragScene(page, join(dir, '4-corner-drag.png'), n.dev, S.docker[0]);
+  await cornerDragScene(page, join(dir, '4-corner-drag.png'), n.dev, S.vercel[0]);
 
   // 5. 設定（外観タブ。言語の選択が見える）
   await closeAll();
