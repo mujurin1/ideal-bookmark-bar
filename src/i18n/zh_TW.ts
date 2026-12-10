@@ -299,6 +299,8 @@ export const zh_TW: Messages = {
   'help.rangeSel': '一次選取面板中的多個項目。拖曳所選項目可一起移動，按右鍵可一起操作',
   'help.dwell.key': '拖曳時停留',
   'help.dwell': '在資料夾上停留片刻即可開啟，並移入其中',
+  'help.paste.key': '{mod}+V',
+  'help.paste': '複製圖片後按下，會在新分頁中開啟（在關閉此頁面之前有效）',
   'help.esc.key': 'Esc',
   'help.esc': '取消拖曳或範圍選取',
   'help.resize.key': '面板右邊緣',

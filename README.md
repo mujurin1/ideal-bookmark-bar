@@ -46,6 +46,7 @@ Turn off **Show bookmarks bar** in Chrome's menu → Bookmarks and lists (`Ctrl+
 | Drop a link from outside onto the bar or a menu | Drop the address bar's site icon or a link from another page to add a bookmark there (undo with `Ctrl+Z`). You can also drop links onto your own shortcuts |
 | Drag the right edge of a menu | Resize the menu (double-click to reset) |
 | `Ctrl+Z` / `Ctrl+Shift+Z`, `Ctrl+Y` | Undo / redo (for changes made while this tab is open; nothing is undone if the bookmarks were changed elsewhere) |
+| `Ctrl+V` (with an image copied) | Opens the image in a new tab (until you close or leave the new tab page; reloading the opened tab no longer shows it) |
 
 ### Today's logo, search box and shortcuts
 

@@ -100,6 +100,16 @@ export function App() {
       else if (ui.settingsOpen) setUi('settingsOpen', false);
     };
 
+    // Ctrl+V で画像を新しいタブに開く。blob: URL はこのページが開いている間だけ有効
+    //（閉じる・移動すると消える。開いたタブは表示されたまま残るが、再読み込みすると見えなくなる）
+    const onPaste = (e: ClipboardEvent) => {
+      if (isEditable(e.target)) return;
+      const file = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'));
+      if (!file) return;
+      e.preventDefault();
+      window.open(URL.createObjectURL(file), '_blank');
+    };
+
     // ドラッグ＆ドロップ。ページ内の項目のドラッグ（dnd.ts）→ 外からのリンクの追加（右上・バー・パネル・お気に入り）
     const onDragOver = (e: DragEvent) => {
       if (internalDragOver(e)) return;
@@ -134,6 +144,7 @@ export function App() {
 
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('paste', onPaste);
     document.addEventListener('dragover', onDragOver);
     document.addEventListener('dragleave', onDragLeave);
     document.addEventListener('drop', onDrop);
@@ -142,6 +153,7 @@ export function App() {
     onCleanup(() => {
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('paste', onPaste);
       document.removeEventListener('dragover', onDragOver);
       document.removeEventListener('dragleave', onDragLeave);
       document.removeEventListener('drop', onDrop);

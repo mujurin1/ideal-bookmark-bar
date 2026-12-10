@@ -300,6 +300,8 @@ export const ja: Messages = {
   'help.rangeSel': 'パネルの項目をまとめて選択。選んだ項目はドラッグでまとめて移動、右クリックでまとめて操作できます',
   'help.dwell.key': 'ドラッグ中に待つ',
   'help.dwell': 'フォルダの上で少し待つと開き、その中へ移動できます',
+  'help.paste.key': '{mod}+V',
+  'help.paste': '画像をコピーした状態で押すと、新しいタブで開きます（このページを閉じるまで）',
   'help.esc.key': 'Esc',
   'help.esc': 'ドラッグや範囲選択を取り消す',
   'help.resize.key': 'パネルの右端',

@@ -299,6 +299,8 @@ export const ko: Messages = {
   'help.rangeSel': '패널의 항목을 한꺼번에 선택합니다. 선택한 항목은 드래그로 함께 이동하고, 오른쪽 클릭으로 함께 조작할 수 있습니다',
   'help.dwell.key': '드래그 중 잠시 대기',
   'help.dwell': '폴더 위에서 잠시 기다리면 열리고, 그 안으로 옮길 수 있습니다',
+  'help.paste.key': '{mod}+V',
+  'help.paste': '이미지를 복사한 상태에서 누르면 새 탭에서 엽니다 (이 페이지를 닫을 때까지)',
   'help.esc.key': 'Esc',
   'help.esc': '드래그나 범위 선택을 취소',
   'help.resize.key': '패널의 오른쪽 가장자리',

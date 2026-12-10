@@ -299,6 +299,8 @@ export const zh_CN: Messages = {
   'help.rangeSel': '一次选择面板中的多个项目。拖动所选项目可一起移动，右键点击可一起操作',
   'help.dwell.key': '拖动时停留',
   'help.dwell': '在文件夹上停留片刻即可打开，并移入其中',
+  'help.paste.key': '{mod}+V',
+  'help.paste': '复制图片后按下，会在新标签页中打开（在关闭此页面之前有效）',
   'help.esc.key': 'Esc',
   'help.esc': '取消拖动或范围选择',
   'help.resize.key': '面板右边缘',

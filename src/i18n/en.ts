@@ -315,6 +315,8 @@ export const en = {
   'help.rangeSel': 'Select several items in a panel. Drag the selection to move it all, or right-click it for actions on the whole selection',
   'help.dwell.key': 'Hover while dragging',
   'help.dwell': 'Hold over a folder to open it and drop inside',
+  'help.paste.key': '{mod}+V',
+  'help.paste': 'With an image copied, opens it in a new tab (until you close this page)',
   'help.esc.key': 'Esc',
   'help.esc': 'Cancel a drag or selection',
   'help.resize.key': 'Right edge of a panel',
