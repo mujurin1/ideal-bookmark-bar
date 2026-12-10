@@ -179,7 +179,6 @@ export const en = {
   'settings.bgPosition': 'Position',
   'settings.bgSize': 'Size',
   'settings.bgRepeat': 'Repeat',
-  'settings.bgHint': 'You can also paste an image with Ctrl+V.',
   'pos.center': 'Center',
   'pos.top': 'Top',
   'pos.bottom': 'Bottom',

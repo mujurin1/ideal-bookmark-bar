@@ -165,7 +165,6 @@ export const ja: Messages = {
   'settings.bgPosition': '位置',
   'settings.bgSize': 'サイズ',
   'settings.bgRepeat': '繰り返し',
-  'settings.bgHint': 'Ctrl+V で画像を貼り付けても設定できます。',
   'pos.center': '中央',
   'pos.top': '上',
   'pos.bottom': '下',

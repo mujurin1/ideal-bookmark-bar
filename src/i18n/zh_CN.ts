@@ -165,7 +165,6 @@ export const zh_CN: Messages = {
   'settings.bgPosition': '位置',
   'settings.bgSize': '大小',
   'settings.bgRepeat': '重复',
-  'settings.bgHint': '也可以按 Ctrl+V 粘贴图片。',
   'pos.center': '居中',
   'pos.top': '上',
   'pos.bottom': '下',

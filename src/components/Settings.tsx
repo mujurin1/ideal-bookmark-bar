@@ -254,7 +254,6 @@ function LookSettings() {
             <For each={BG_REPEATS}>{(v) => <option value={v}>{t(REPEAT_KEYS[v])}</option>}</For>
           </select>
         </div>
-        <p class="hint">{t('settings.bgHint')}</p>
       </section>
 
       {/* ---- 文字 ---- */}

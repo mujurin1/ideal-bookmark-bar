@@ -12,22 +12,13 @@ import { favDrag } from './lib/favDrop';
 import { NtpMain } from './components/NtpMain';
 import { GearIcon } from './components/Icons';
 import { Settings } from './components/Settings';
-import { applyThemeVars, bgState, setBgImageBlob } from './lib/background';
+import { applyThemeVars, bgState } from './lib/background';
 import { bm } from './lib/bookmarks';
 import { redo, undo } from './lib/history';
 import { clearSelection, closeAllMenus, closeMenusFrom, closePopovers, hasPopover, setUi, toast, ui } from './lib/ui';
 
 const isEditable = (t: EventTarget | null) =>
   t instanceof Element && !!t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
-
-async function setBgFrom(fn: () => Promise<void>) {
-  try {
-    await fn();
-    toast(t('app.bgSet'));
-  } catch (e) {
-    toast(e instanceof Error ? e.message : String(e));
-  }
-}
 
 export function App() {
   createEffect(() => applyThemeVars({ ...(bgState.theme?.colors ?? {}) }));
@@ -109,16 +100,6 @@ export function App() {
       else if (ui.settingsOpen) setUi('settingsOpen', false);
     };
 
-    // Ctrl+V で背景画像
-    const onPaste = (e: ClipboardEvent) => {
-      if (isEditable(e.target)) return;
-      const file = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'));
-      if (file) {
-        e.preventDefault();
-        void setBgFrom(() => setBgImageBlob(file));
-      }
-    };
-
     // ドラッグ＆ドロップ。ページ内の項目のドラッグ（dnd.ts）→ 外からのリンクの追加（右上・バー・パネル・お気に入り）
     const onDragOver = (e: DragEvent) => {
       if (internalDragOver(e)) return;
@@ -153,7 +134,6 @@ export function App() {
 
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('paste', onPaste);
     document.addEventListener('dragover', onDragOver);
     document.addEventListener('dragleave', onDragLeave);
     document.addEventListener('drop', onDrop);
@@ -162,7 +142,6 @@ export function App() {
     onCleanup(() => {
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('paste', onPaste);
       document.removeEventListener('dragover', onDragOver);
       document.removeEventListener('dragleave', onDragLeave);
       document.removeEventListener('drop', onDrop);

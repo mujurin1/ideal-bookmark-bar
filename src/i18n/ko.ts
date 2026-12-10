@@ -165,7 +165,6 @@ export const ko: Messages = {
   'settings.bgPosition': '위치',
   'settings.bgSize': '크기',
   'settings.bgRepeat': '반복',
-  'settings.bgHint': 'Ctrl+V로 이미지를 붙여넣어도 설정할 수 있습니다.',
   'pos.center': '가운데',
   'pos.top': '위',
   'pos.bottom': '아래',
