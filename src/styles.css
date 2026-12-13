@@ -1167,9 +1167,8 @@ button.danger {
   flex-direction: column;
   align-items: center;
   gap: 28px;
-  /* 中央：縦中央より少し上 */
   /* 下に余白を付けると、中身が収まっていてもスクロールバーが出るので付けない */
-  padding: max(48px, calc(50vh - 34px - 170px)) 16px 0;
+  padding: 0 16px;
 }
 
 /* 高さが足りないときは中身を縮めずにスクロールさせる（flex の既定の shrink で検索バーなどが潰れないように） */
@@ -1177,8 +1176,16 @@ button.danger {
   flex-shrink: 0;
 }
 
-.ntp-main.top {
-  padding-top: 56px;
+/* 上の余白（縮められる空き）。窓が低くて中身が収まらないときは、スクロールバーを出す前にここ（とロゴの上の余白）から削る。
+   その後ろに gap の 28px が付くので、上の余白は最小で 28px。
+   中央：縦中央より少し上 */
+.ntp-main::before {
+  content: '';
+  flex: 0 1 max(20px, calc(50vh - 34px - 170px - 28px));
+}
+
+.ntp-main.top::before {
+  flex-basis: 28px;
 }
 
 .search-box {
@@ -1312,12 +1319,13 @@ button.danger {
 }
 
 /* ===== 今日の Google ロゴ（Doodle） ===== */
-/* Doodle の枠（156 + 余白 16×2）の高さを常に取り、ロゴは下端にそろえる（Chrome の NTP と同じ） */
-.ntp-logo-box {
+/* Doodle の枠（156 + 余白 16×2）の高さを取り、ロゴは下端にそろえる（Chrome の NTP と同じ）。
+   窓が低くて中身が収まらないときは、ロゴの上の余白をロゴの高さまで縮める（min-height: auto なのでロゴより小さくはならない） */
+.ntp-main > .ntp-logo-box {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  min-height: 188px;
+  flex: 0 1 188px;
 }
 
 .ntp-logo {
@@ -1341,9 +1349,9 @@ button.danger {
   height: auto;
 }
 
-/* ロゴがある分、中央の位置を少し上げる（ただし「上」より上には行かない） */
-.ntp-main:has(.ntp-logo):not(.top) {
-  padding-top: max(56px, calc(50vh - 34px - 300px));
+/* ロゴがある分、中央の位置を少し上げる（ただし、収まっているときは「上」より上には行かない） */
+.ntp-main:has(.ntp-logo):not(.top)::before {
+  flex-basis: max(28px, calc(50vh - 34px - 300px - 28px));
 }
 
 /* ===== 右上のリンク置き場 ===== */
