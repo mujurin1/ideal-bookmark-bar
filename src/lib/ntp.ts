@@ -16,7 +16,7 @@ export interface NtpSettings {
 }
 
 const DEFAULT_NTP: NtpSettings = {
-  search: { show: true, position: 'center' },
+  search: { show: true, position: 'top' },
   fav: { show: true, source: 'top', max: 10, cols: 5 },
   logo: { show: true, fallback: 'google' },
   corner: { show: true },
@@ -40,7 +40,7 @@ export function sanitizeNtp(v: unknown): NtpSettings {
   return {
     search: {
       show: typeof s.show === 'boolean' ? s.show : DEFAULT_NTP.search.show,
-      position: s.position === 'top' ? 'top' : 'center',
+      position: s.position === 'center' ? 'center' : 'top',
     },
     fav: {
       show: typeof f.show === 'boolean' ? f.show : DEFAULT_NTP.fav.show,
