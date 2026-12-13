@@ -9,7 +9,6 @@ import {
   GOOGLE_APPS,
   insertCorner,
   moveCorner,
-  moveOutOfGroup,
   removeCorner,
   sanitizeCorner,
   ungroupCorner,
@@ -166,10 +165,6 @@ export function addCornerGroup(loc: CornerLoc = { group: null, index: Number.MAX
 
 export function ungroupCornerGroup(id: string) {
   mutate('label.cornerUngroup', (l) => ungroupCorner(l, id));
-}
-
-export function moveCornerOutOfGroup(id: string) {
-  mutate('label.cornerOutOfGroup', (l) => moveOutOfGroup(l, id));
 }
 
 // ---- 書き出し / 読み込み ----

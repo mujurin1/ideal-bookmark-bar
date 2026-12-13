@@ -137,14 +137,6 @@ export function ungroupCorner(list: readonly CornerItem[], groupId: string): Cor
   return next;
 }
 
-/** グループから出す（グループのすぐ後ろへ） */
-export function moveOutOfGroup(list: readonly CornerItem[], id: string): CornerItem[] {
-  const found = findCorner(list, id);
-  if (!found || found.loc.group === null) return clone(list);
-  const gi = list.findIndex((x) => x.id === found.loc.group);
-  return moveCorner(list, id, { group: null, index: gi + 1 });
-}
-
 /** 既定値（初回のみ）。名前は呼び出し側で翻訳して渡す */
 export function defaultCorner(names: {
   gmail: string;

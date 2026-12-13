@@ -5,7 +5,6 @@ import {
   findCorner,
   insertCorner,
   moveCorner,
-  moveOutOfGroup,
   removeCorner,
   sanitizeCorner,
   ungroupCorner,
@@ -62,14 +61,13 @@ test('insertCorner：追加位置（右上・グループの中・範囲外は�
   assert.equal(show(insertCorner(BASE, { id: 'h', kind: 'group', title: '', items: [] }, { group: 'g', index: 0 })), show(BASE));
 });
 
-test('remove / update / ungroup / moveOutOfGroup / find', () => {
+test('remove / update / ungroup / find', () => {
   assert.equal(show(removeCorner(BASE, 'y')), 'a b g[x z] c');
   assert.equal(show(removeCorner(BASE, 'g')), 'a b c');
   const u = updateCornerItem(BASE, 'y', { display: 'icon', title: 'Y2' });
   assert.deepEqual(findCorner(u, 'y'), { item: { ...L('y'), display: 'icon', title: 'Y2' }, loc: { group: 'g', index: 1 } });
   assert.equal((updateCornerItem(BASE, 'g', { title: 'G2', url: 'x' }).find((x) => x.id === 'g') as { title: string }).title, 'G2');
   assert.equal(show(ungroupCorner(BASE, 'g')), 'a b x y z c');
-  assert.equal(show(moveOutOfGroup(BASE, 'x')), 'a b g[y z] x c');
   assert.equal(BASE.length, 4); // 元の配列は変えない
 });
 

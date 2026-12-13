@@ -9,7 +9,6 @@ import {
   addCornerLink,
   cornerState,
   editCornerLink,
-  moveCornerOutOfGroup,
   removeCornerItem,
   setCornerDisplay,
   ungroupCornerGroup,
@@ -232,12 +231,6 @@ export function CornerMenu(props: { menu: CtxMenu }) {
                   <span class="check" />
                   {t('corner.editUrl')}
                 </button>
-                <Show when={f().loc.group !== null}>
-                  <button class="ctx-item" onClick={run(() => moveCornerOutOfGroup(m.id))}>
-                    <span class="check" />
-                    {t('corner.outOfGroup')}
-                  </button>
-                </Show>
                 <button class="ctx-item" onClick={run(() => removeCornerItem(m.id))}>
                   <span class="check" />
                   {t('common.remove')}

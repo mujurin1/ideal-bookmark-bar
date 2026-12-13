@@ -58,7 +58,7 @@ Turn off **Show bookmarks bar** in Chrome's menu → Bookmarks and lists (`Ctrl+
 - **Top-right links**: where Chrome's New Tab page shows "Gmail  Images  ⋮⋮⋮", you can place your own links and groups (Gmail, Images and a Google apps group are there at first).
   - Each link can show its name, its icon or both (right-click). A group is a ⋮⋮⋮ button that opens a panel of its links.
   - Drag a bookmark, a shortcut tile or a link from another window onto this area to add it (the bookmark itself stays where it is). Hover over a group to open it and drop inside.
-  - Drag to reorder or to move links into and out of groups. Right-click an empty spot to add a link or a group. Synced with Chrome sync.
+  - Drag to reorder or to move links into and out of groups. Right-click an empty spot to add a page or a group. Synced with Chrome sync.
 
 ### Settings (⚙ at the bottom right)
 
