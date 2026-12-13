@@ -1177,15 +1177,22 @@ button.danger {
 }
 
 /* 上の余白（縮められる空き）。窓が低くて中身が収まらないときは、スクロールバーを出す前にここ（とロゴの上の余白）から削る。
-   その後ろに gap の 28px が付くので、上の余白は最小で 28px。
-   中央：縦中央より少し上 */
+   その後ろに gap の 28px が付くので、上の余白は最小で 28px */
 .ntp-main::before {
   content: '';
-  flex: 0 1 max(20px, calc(50vh - 34px - 170px - 28px));
+  flex: 0 1 28px;
 }
 
-.ntp-main.top::before {
-  flex-basis: 28px;
+/* 中央：ロゴ・検索バー・タイルの塊を、上下の余白を等しくして縦の中央に置く。
+   下の余白は gap を打ち消して自分で 28px を持つ（上は ::before ＋ gap 28px）。収まらないときは下を先に 0 まで縮め、上は 28px で止まる */
+.ntp-main:not(.top)::before {
+  flex: 1 1 0;
+}
+
+.ntp-main:not(.top)::after {
+  content: '';
+  flex: 1 1 28px;
+  margin-top: -28px;
 }
 
 .search-box {
@@ -1347,11 +1354,6 @@ button.danger {
   display: block;
   max-width: min(390px, calc(100vw - 64px));
   height: auto;
-}
-
-/* ロゴがある分、中央の位置を少し上げる（ただし、収まっているときは「上」より上には行かない） */
-.ntp-main:has(.ntp-logo):not(.top)::before {
-  flex-basis: max(28px, calc(50vh - 34px - 300px - 28px));
 }
 
 /* ===== 右上のリンク置き場 ===== */
