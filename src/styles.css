@@ -1177,19 +1177,20 @@ button.danger {
 }
 
 /* 上の余白（縮められる空き）。窓が低くて中身が収まらないときは、スクロールバーを出す前にここ（とロゴの上の余白）から削る。
-   その後ろに gap の 28px が付くので、上の余白は最小で 28px */
+   その後ろに gap の 28px が付くので、上の余白は最小で 28px。
+   今日のロゴがあるときは上寄り（Chrome の NTP と同じ）、無いときは下の :not(:has(.ntp-logo)) で縦の中央 */
 .ntp-main::before {
   content: '';
   flex: 0 1 28px;
 }
 
-/* 中央：ロゴ・検索バー・タイルの塊を、上下の余白を等しくして縦の中央に置く。
+/* ロゴが無いとき：検索バー・タイルの塊を、上下の余白を等しくして縦の中央に置く。
    下の余白は gap を打ち消して自分で 28px を持つ（上は ::before ＋ gap 28px）。収まらないときは下を先に 0 まで縮め、上は 28px で止まる */
-.ntp-main:not(.top)::before {
+.ntp-main:not(:has(.ntp-logo))::before {
   flex: 1 1 0;
 }
 
-.ntp-main:not(.top)::after {
+.ntp-main:not(:has(.ntp-logo))::after {
   content: '';
   flex: 1 1 28px;
   margin-top: -28px;

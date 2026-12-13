@@ -51,7 +51,7 @@ Turn off **Show bookmarks bar** in Chrome's menu → Bookmarks and lists (`Ctrl+
 ### Today's logo, search box and shortcuts
 
 - **Today's logo**: shows the Google Doodle, like Chrome's New Tab page (click to see the search results). On days without a Doodle, choose the Google logo or nothing.
-- **Search box**: searches with the search engine set in Chrome. `Enter` opens results in this tab, `Alt+Enter` / `Ctrl+Enter` in a new tab, `Shift+Enter` in a new window. Position: center or top.
+- **Search box**: searches with the search engine set in Chrome. `Enter` opens results in this tab, `Alt+Enter` / `Ctrl+Enter` in a new tab, `Shift+Enter` in a new window. It sits near the top when today's logo is shown, and in the middle of the page when it isn't.
 - **Shortcuts**: choose **Most visited sites** or **My shortcuts**.
   - Most visited sites: right-click for **Don't show** and **Add to my shortcuts**. Hidden sites can be restored in Settings.
   - My shortcuts: add with **+**, edit or remove with right-click, reorder by dragging. They are synced to your other computers with Chrome sync.

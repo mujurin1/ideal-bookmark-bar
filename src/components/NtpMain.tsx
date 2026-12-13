@@ -222,7 +222,7 @@ export function NtpMain() {
   onCleanup(() => setFavDrag(null));
   return (
     <Show when={ntpState.search.show || ntpState.fav.show || ntpState.logo.show}>
-      <main class="ntp-main" classList={{ top: ntpState.search.position === 'top' }}>
+      <main class="ntp-main">
         <Show when={ntpState.logo.show}>
           <Logo />
         </Show>

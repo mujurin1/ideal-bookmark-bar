@@ -93,7 +93,7 @@ export async function setupDemo(page: Page, lang: Lang, bg: Backdrop) {
         },
         decor: { [ids.python]: { bg: 'blue' }, [ids.docker]: { bg: 'green' }, [ids.aws]: { bg: 'orange' }, [ids.k8s]: { bg: 'purple' } },
         ntp: {
-          search: { show: true, position: 'center' },
+          search: { show: true },
           fav: { show: true, source: 'mine', max: 10, cols: 5 },
           // 今日のロゴ（--no-doodle なら出さない）
           logo: { show: showDoodle, fallback: 'google' },

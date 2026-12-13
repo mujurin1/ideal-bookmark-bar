@@ -5,7 +5,8 @@ export const SETTINGS_TABS = ['look', 'view', 'data', 'help', 'about'] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export interface NtpSettings {
-  search: { show: boolean; position: 'center' | 'top' };
+  /** 位置は設定しない（今日のロゴがあれば上、無ければ縦の中央。styles.css の .ntp-main） */
+  search: { show: boolean };
   fav: { show: boolean; source: 'top' | 'mine'; max: number; cols: number };
   /** 今日の Google ロゴ。fallback = Doodle が無い日の表示 */
   logo: { show: boolean; fallback: 'google' | 'none' };
@@ -16,7 +17,7 @@ export interface NtpSettings {
 }
 
 const DEFAULT_NTP: NtpSettings = {
-  search: { show: true, position: 'top' },
+  search: { show: true },
   fav: { show: true, source: 'top', max: 10, cols: 5 },
   logo: { show: true, fallback: 'google' },
   corner: { show: true },
@@ -38,10 +39,7 @@ export function sanitizeNtp(v: unknown): NtpSettings {
   const l = o.logo ?? {};
   const c = o.corner ?? {};
   return {
-    search: {
-      show: typeof s.show === 'boolean' ? s.show : DEFAULT_NTP.search.show,
-      position: s.position === 'center' ? 'center' : 'top',
-    },
+    search: { show: typeof s.show === 'boolean' ? s.show : DEFAULT_NTP.search.show },
     fav: {
       show: typeof f.show === 'boolean' ? f.show : DEFAULT_NTP.fav.show,
       source: f.source === 'mine' ? 'mine' : 'top',

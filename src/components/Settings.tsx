@@ -385,13 +385,6 @@ function ViewSettings() {
             {t('settings.searchShow')}
           </label>
         </div>
-        <div class="srow">
-          <span class="slabel">{t('settings.position')}</span>
-          <select value={sr().position} onChange={(e) => updateSearch({ position: e.currentTarget.value as 'center' | 'top' })}>
-            <option value="top">{t('settings.posTop')}</option>
-            <option value="center">{t('settings.posCenter')}</option>
-          </select>
-        </div>
       </section>
       <section>
         <div class="sec-head">

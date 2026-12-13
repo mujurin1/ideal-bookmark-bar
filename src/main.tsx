@@ -22,12 +22,11 @@ async function boot() {
 
   // 言語を先に決める（フォントの既定や、各 store のお知らせの文言に使う）
   await initI18n().catch(console.error);
-  const results = await Promise.allSettled([initBookmarks(), initLayout(), initFont(), initNtp(), initFavorites(), initCorner()]);
+  // 今日のロゴはキャッシュを読んでから描く（ロゴの有無で検索バーの位置が変わるので、後から出ると跳ねる）。古ければ後ろで取得する
+  const results = await Promise.allSettled([initBookmarks(), initLayout(), initFont(), initNtp(), initFavorites(), initCorner(), initDoodle()]);
   results.forEach((r) => r.status === 'rejected' && console.error(r.reason));
   // 背景は描画をブロックしない
   initBackground().catch(console.error);
-  // 今日のロゴはキャッシュから出し、古ければ後ろで取得する
-  initDoodle().catch(console.error);
 
   render(() => <App />, document.getElementById('root')!);
   // 全データの読み込み後の再読み込みなら、お知らせを出す
