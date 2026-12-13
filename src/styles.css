@@ -1312,6 +1312,14 @@ button.danger {
 }
 
 /* ===== 今日の Google ロゴ（Doodle） ===== */
+/* Doodle の枠（156 + 余白 16×2）の高さを常に取り、ロゴは下端にそろえる（Chrome の NTP と同じ） */
+.ntp-logo-box {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 188px;
+}
+
 .ntp-logo {
   display: block;
   flex: 0 0 auto;
@@ -1333,9 +1341,9 @@ button.danger {
   height: auto;
 }
 
-/* ロゴがある分、中央の位置を少し上げる */
+/* ロゴがある分、中央の位置を少し上げる（ただし「上」より上には行かない） */
 .ntp-main:has(.ntp-logo):not(.top) {
-  padding-top: max(40px, calc(50vh - 34px - 300px));
+  padding-top: max(56px, calc(50vh - 34px - 300px));
 }
 
 /* ===== 右上のリンク置き場 ===== */

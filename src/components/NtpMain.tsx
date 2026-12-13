@@ -196,18 +196,21 @@ function Logo() {
       {(l) => {
         // Chrome の NTP と同じく 390×156 に収め、16px の余白付きの枠に入れる（枠は 422×188）
         const size = fitSize(l.width, l.height, 390, 156);
+        // 枠の高さ分の箱に入れて下端にそろえる（Chrome の NTP と同じく、Doodle の無い日も上に余白ができ、検索バーの位置が変わらない）
         return (
-          <a
-            class="ntp-logo"
-            classList={{ doodle: l.isDoodle }}
-            href={l.href}
-            title={l.alt}
-            draggable={false}
-            onClick={(e) => handleLinkClick(e, l.href)}
-            onAuxClick={(e) => handleLinkAuxClick(e, l.href)}
-          >
-            <img src={l.image} alt={l.alt} width={size.width} height={size.height} draggable={false} />
-          </a>
+          <div class="ntp-logo-box">
+            <a
+              class="ntp-logo"
+              classList={{ doodle: l.isDoodle }}
+              href={l.href}
+              title={l.alt}
+              draggable={false}
+              onClick={(e) => handleLinkClick(e, l.href)}
+              onAuxClick={(e) => handleLinkAuxClick(e, l.href)}
+            >
+              <img src={l.image} alt={l.alt} width={size.width} height={size.height} draggable={false} />
+            </a>
+          </div>
         );
       }}
     </Show>
